@@ -118,6 +118,18 @@ nav a.on{color:#fff;box-shadow:0 6px 14px -4px var(--c);margin:2px}nav a.on span
 :focus-visible{outline:3px solid #a855f7;outline-offset:2px;border-radius:12px}
 @media(min-width:900px){main{max-width:860px}.grid{grid-template-columns:repeat(4,1fr)}}
 @media(prefers-reduced-motion:reduce){*,::before,::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
+/* ===== سبز موفقیت و آبی آموزش ===== */
+:root{--ok:#16a34a;--info:#3b82f6}
+.bar.ok i{background:linear-gradient(90deg,#4ade80,#16a34a)}
+.bd{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.bd .b{text-align:center;padding:10px 4px;border-radius:16px;background:var(--soft);opacity:.55;filter:grayscale(1);transition:.3s}
+.bd .b span{display:block;font-size:30px}.bd .b small{font-size:11px}
+.bd .b.on{opacity:1;filter:none;background:linear-gradient(135deg,#dcfce7,#bbf7d0);color:#14532d;box-shadow:0 6px 14px -6px var(--ok)}
+.toast{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:120;background:#16a34a;color:#fff;padding:11px 20px;border-radius:30px;box-shadow:0 10px 30px -8px #0006;animation:tin .5s var(--ease),tout .4s 3.7s forwards;max-width:90vw;text-align:center}
+@keyframes tin{from{transform:translate(-50%,-30px);opacity:0}}@keyframes tout{to{opacity:0}}
+details.art{background:var(--soft);border-radius:16px;padding:10px 12px;margin:8px 0;border-right:5px solid var(--info)}
+details.art summary{cursor:pointer;font-weight:bold}details.art p{margin:8px 0 2px}
+details.art[open]{animation:up .4s var(--ease)}
 </style></head><body>
 <div id="splash" aria-hidden="true"><svg viewBox="0 0 100 100" fill="none"><circle cx="50" cy="26" r="7"/><path d="M50 35C37 38 41 52 45 58C39 70 39 78 37 86L63 86C61 78 61 70 55 58C59 52 63 38 50 35Z"/></svg></div>
 <div id="wm"><svg viewBox="0 0 100 100" fill="currentColor"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="50" cy="26" r="7"/><path d="M50 35C37 38 41 52 45 58C39 70 39 78 37 86L63 86C61 78 61 70 55 58C59 52 63 38 50 35Z"/><path d="M68 40c10-2 14 6 8 12-6-2-9-6-8-12Z" opacity=".7"/></svg><b>اندام نو</b></div>
@@ -258,7 +270,7 @@ steps.forEach(n=>{h+=`<div class="cell ${n>cs?'off':''} ${n==cs?'now':''}" style
 return h+`<div class="r" style="margin-top:6px"><div class="cell" style="background:#111;padding:10px;font-size:15px">🚩 شروع — ${R2(p.w0)} کیلوگرم</div></div></div>`}
 /* ===== صفحات ===== */
 let tab='home',cm='d',selDate=todayISO();
-function tabs(){const t=[['home','🏠','خانه','#d946a8'],['weight','⚖️','وزن','#8b5cf6'],['chart','📈','نمودار','#10b981'],['road','🗺️','گام‌ها','#f59e0b'],['food','🍽️','غذا','#fb7185'],['act','🏃‍♀️','تحرک','#ec4899'],['cmp','📊','مقایسه','#06b6d4'],['prof','👤','پروفایل','#a855f7']];
+function tabs(){const t=[['home','🏠','خانه','#d946a8'],['weight','⚖️','وزن','#8b5cf6'],['chart','📈','نمودار','#10b981'],['road','🗺️','گام‌ها','#f59e0b'],['food','🍽️','غذا','#fb7185'],['act','🏃‍♀️','تحرک','#ec4899'],['cmp','📊','مقایسه','#06b6d4'],['chal','🏆','چالش','#16a34a'],['learn','📚','آموزش','#3b82f6'],['prof','👤','پروفایل','#a855f7']];
 if(U().role=='admin')t.push(['admin','🛡️','مدیریت','#4a2040']);return t}
 function setAv(){const a=S_().avatar;$('#hav').innerHTML=a.t=='i'?`<img src="${a.v}">`:a.v}
 function render(){
@@ -268,7 +280,7 @@ if(U().banned){$('#nav').innerHTML='';$('#app').innerHTML='<div class="card" sty
 if(!P())return onboard();
 setAv();$('#today').textContent=`${U().data.profile.name||me} · ${jf(todayISO())}`;
 $('#nav').innerHTML=tabs().map(t=>`<a class="${tab==t[0]?'on':''}" style="--c:${t[3]}" onclick="tab='${t[0]}';render()"><span>${t[1]}</span>${t[2]}</a>`).join('');
-$('#app').innerHTML=({home,weight,chart:chartTab,road:roadmap,food,act,cmp,prof,admin})[tab]();window.scrollTo(0,0)}
+$('#app').innerHTML=({home,weight,chart:chartTab,road:roadmap,food,act,cmp,chal,learn,prof,admin})[tab]();window.scrollTo(0,0)}
 function targetPreview(){const h=+$('#ht').value;if(!h)return;$('#tp').innerHTML=`BMI ۲۲٫۵ → <b>${R1(bmiW(h,22.5))}</b> کیلو &nbsp;|&nbsp; BMI ۲۴٫۵ → <b>${R1(bmiW(h,24.5))}</b> کیلو`}
 function onboard(){$('#nav').innerHTML='';$('#today').textContent='تکمیل مشخصات';
 $('#app').innerHTML=`<div class="card"><h3>🎯 شروع مسیر</h3>
@@ -282,7 +294,7 @@ $('#app').innerHTML=`<div class="card"><h3>🎯 شروع مسیر</h3>
 <button onclick="start()">شروع 🚀</button></div>`;targetPreview()}
 function start(){const w0=+$('#w0').value,h=+$('#ht').value,a=+$('#ag').value;if(!w0||!h||!a)return alert('مقادیر را کامل وارد کنید');
 const sd=getDate('sd');S_().profile={name:$('#nm').value,sex:$('#sx').value,age:a,h,w0,start:sd,af:+$('#af').value,bmiT:+$('#bt').value,target:+$('#tg').value||0};S_().w[sd]=w0;saveDB();render()}
-function home(){const p=P(),w=curW(),t=targetW(),lost=p.w0-w,total=p.w0-t,rem=w-t;const pr=total>0?Math.max(0,Math.min(100,lost/total*100)):100;
+function home(){return lvCard()+home0()}function home0(){const p=P(),w=curW(),t=targetW(),lost=p.w0-w,total=p.w0-t,rem=w-t;const pr=total>0?Math.max(0,Math.min(100,lost/total*100)):100;
 const day=dn(todayISO())-dn(p.start)+1,b=bmi(w);const bc=b<18.5?['لاغر','#60a5fa']:b<25?['نرمال','#10b981']:b<30?['اضافه‌وزن','#f59e0b']:['چاقی','#e11d48'];
 return `<div class="card"><h3>سلام ${p.name||''} 💕</h3><small>شروع: ${jf(p.start)} — روز ${FA(day)}</small>
 <div class="grid" style="margin-top:10px"><div class="stat c1">تا الان کم کرده‌اید<b>${R1(Math.max(lost,0))} کیلو</b>${lost<0?'<small>(افزایش '+R1(-lost)+')</small>':''}</div>
@@ -341,7 +353,7 @@ rows.map(r=>`<div class="card"><h3>${r[0]} — ۷ روز اخیر</h3>${bars(day
 `<div class="card"><h3>تراز کالری امروز</h3><div class="msg" style="--c:${net<0?'#10b981':'#e11d48'}">مصرف − (متابولیسم + ورزش) = <b>${FA(Math.round(net))}</b> ${net<0?'(کسری؛ مناسب کاهش وزن ✅)':'(مازاد)'}</div></div>`}
 /* ===== پروفایل ===== */
 const AVS=['👩','👩‍🦰','👩‍🦱','👱‍♀️','👩‍🦳','🧕','👸','🦸‍♀️','🧚‍♀️','💃','🌸','🌷','🦋','🐱','🐰','🦄','🍓','⭐'];
-function prof(){const p=P(),pl=BILLING.plans.find(x=>x.id==U().plan)||BILLING.plans[0];
+function prof(){return prof0()+remCard()}function prof0(){const p=P(),pl=BILLING.plans.find(x=>x.id==U().plan)||BILLING.plans[0];
 return `<div class="card" style="text-align:center"><div class="av" style="width:90px;height:90px;font-size:52px;margin:auto">${S_().avatar.t=='i'?`<img src="${S_().avatar.v}">`:S_().avatar.v}</div>
 <h3>${p.name||me}</h3><span class="pill">@${me}</span> <span class="pill">پلن: ${pl.name}</span></div>
 <div class="card"><h3>🎭 آواتار</h3><div class="avs">${AVS.map(a=>`<span onclick="setAvatar('e','${a}')">${a}</span>`).join('')}</div></div>
@@ -402,4 +414,67 @@ $('#nav').addEventListener('keydown',e=>{if(e.key=='Enter'||e.key==' '){e.preven
 $('#nav').setAttribute('aria-label','ناوبری اصلی');
 const app=$('#app');new MutationObserver(()=>{if(app.children.length==1&&/در حال بارگذاری/.test(app.textContent))app.innerHTML='<div class="sk"></div><div class="sk" style="height:170px"></div><div class="sk"></div>'}).observe(app,{childList:true});
 })();
+</script><script>
+/* ===== امکانات جدید: چالش هفتگی، نشان و سطح، آموزش، یادآور ===== */
+const dayHas=d=>{const s=S_(),a=s.act[d]||{};return !!(s.w[d]||mealCal(d)>0||a.steps||a.min||a.water||a.sleep)};
+const allDays=()=>{const s=S_();return[...new Set([...Object.keys(s.w),...Object.keys(s.meals),...Object.keys(s.act)])].sort()};
+const A_=d=>S_().act[d]||{};
+/* امتیاز: هر روز ثبت‌شده طبق فعالیت‌ها امتیاز می‌دهد */
+function pts(){const s=S_();let p=0;allDays().forEach(d=>{const a=A_(d);if(a.water>=8)p+=5;if(a.steps>=6000)p+=5;if(a.min>=30)p+=10;if(mealCal(d)>0)p+=5;if(a.sleep>=7)p+=3;if(s.w[d])p+=10});return p}
+function streak(){let d=dn(todayISO()),n=0;if(!dayHas(fromDn(d)))d--;while(dayHas(fromDn(d))){n++;d--}return n}
+function maxStreak(){let m=0,c=0,pv=null;allDays().filter(dayHas).forEach(d=>{const x=dn(d);c=(pv!==null&&x-pv==1)?c+1:1;pv=x;m=Math.max(m,c)});return m}
+const LV=['نوآموز','کوشا','پیگیر','قهرمان','ستاره','افسانه'];
+const lvl=p=>{const l=Math.min(5,Math.floor(Math.sqrt(p/25))),lo=25*l*l,hi=25*(l+1)*(l+1);return{l,name:LV[l],pct:l==5?100:(p-lo)/(hi-lo)*100,next:hi-p}};
+function badges(){const p=P(),w=curW(),lost=p.w0-w,t=targetW(),tot=p.w0-t,days=allDays(),ms=maxStreak();
+const cnt=f=>days.filter(d=>f(A_(d))).length,mins=days.reduce((a,d)=>a+(A_(d).min||0),0);
+return[['🌱','شروع مسیر',1],['⚖️','دومین وزن‌کشی',dates().length>=2],['🔥','۷ روز پیاپی',ms>=7],['🏅','۳۰ روز پیاپی',ms>=30],
+['💧','استاد آب',cnt(a=>a.water>=8)>=10],['👟','پیاده‌روی',cnt(a=>a.steps>=6000)>=10],['💪','۵۰۰ دقیقه ورزش',mins>=500],['😴','خواب خوب',cnt(a=>a.sleep>=7)>=10],
+['🥗','ثبت غذا',days.filter(d=>mealCal(d)>0).length>=10],['📉','۱ کیلو کمتر',lost>=1],['🎯','۵ کیلو کمتر',lost>=5],['🏆','۱۰ کیلو کمتر',lost>=10],['🌟','نیمه راه',tot>0&&lost>=tot/2],['👑','رسیدن به هدف',tot>0&&w<=t]]}
+function toast(m){const e=document.createElement('div');e.className='toast';e.textContent=m;document.body.append(e);setTimeout(()=>e.remove(),4200)}
+function lvCard(){const p=pts(),L=lvl(p),b=badges(),n=b.filter(x=>x[2]).length,s=S_();
+if(s.bd===undefined)s.bd=n;else if(n>s.bd){s.bd=n;saveDB();setTimeout(()=>toast('🎉 نشان جدید گرفتید!'),600)}
+return `<div class="card"><div class="row"><div><b>سطح ${FA(L.l+1)}: ${LV[L.l]}</b><br><small>${FA(p)} امتیاز · 🔥 ${FA(streak())} روز پیاپی · 🏅 ${FA(n)} نشان</small></div></div>
+<div class="bar ok" style="margin-top:8px"><i style="width:${L.pct}%"></i></div><small>${L.l==5?'به بالاترین سطح رسیده‌اید 👑':FA(Math.round(L.next))+' امتیاز تا سطح بعد'}</small></div>`}
+/* چالش هفتگی (هفته از شنبه شروع می‌شود) */
+const wkStart=()=>{const t=dn(todayISO());return t-((new Date(t*864e5).getUTCDay()+1)%7)};
+function weekChal(){const s=S_(),a0=wkStart(),ds=[...Array(7)].map((_,i)=>fromDn(a0+i)),c=f=>ds.filter(f).length;
+return[['💧','۸ لیوان آب در روز',c(d=>A_(d).water>=8),5,'روز'],['👟','حداقل ۶۰۰۰ قدم در روز',c(d=>A_(d).steps>=6000),4,'روز'],['💪','ورزش هفتگی',ds.reduce((x,d)=>x+(A_(d).min||0),0),150,'دقیقه'],
+['🥗','ثبت غذای روزانه',c(d=>mealCal(d)>0),5,'روز'],['😴','خواب حداقل ۷ ساعت',c(d=>A_(d).sleep>=7),5,'شب'],['⚖️','وزن‌کشی این هفته',c(d=>s.w[d]),1,'بار']]}
+function chal(){const ch=weekChal(),done=ch.filter(x=>x[2]>=x[3]).length,left=7-(dn(todayISO())-wkStart());
+return lvCard()+`<div class="card"><h3>🏆 چالش‌های این هفته</h3><small>${FA(left)} روز تا پایان هفته · ${FA(done)} از ${FA(ch.length)} کامل شد</small>
+${ch.map(x=>{const ok=x[2]>=x[3];return `<div class="msg" style="--c:${ok?'var(--ok)':'#d946a8'}"><div class="row"><b>${x[0]} ${x[1]}</b>${ok?'<span class="tag fix" style="background:var(--ok)">✓ کامل</span>':''}</div>
+<div class="bar ${ok?'ok':''}" style="margin:6px 0 2px"><i style="width:${Math.min(100,x[2]/x[3]*100)}%"></i></div><small>${FA(Math.min(x[2],x[3]))} از ${FA(x[3])} ${x[4]}</small></div>`}).join('')}</div>
+<div class="card"><h3>🏅 نشان‌های من</h3><div class="bd">${badges().map(b=>`<div class="b ${b[2]?'on':''}"><span>${b[2]?b[0]:'🔒'}</span><small>${b[1]}</small></div>`).join('')}</div></div>`}
+/* آموزش */
+const ART=[['تغذیه','🥗','سرعت ایمن کاهش وزن','کاهش حدود نیم تا یک کیلو در هفته معمولاً ایمن و پایدار است. افت خیلی سریع وزن اغلب عضله و آب است و بازگشت آن هم سریع‌تر.'],
+['تغذیه','🍗','پروتئین در هر وعده','وجود پروتئین (تخم‌مرغ، ماست، حبوبات، مرغ، ماهی) در هر وعده سیری را طولانی‌تر می‌کند و به حفظ عضله هنگام کاهش وزن کمک می‌کند.'],
+['تغذیه','🍽️','بشقاب متعادل','تقریباً نیمی از بشقاب را سبزی و صیفی، یک‌چهارم را پروتئین و یک‌چهارم را کربوهیدرات کامل (مثل نان سبوس‌دار یا برنج کم‌حجم) بگذارید.'],
+['تغذیه','💧','آب و گرسنگی','گاهی تشنگی با گرسنگی اشتباه گرفته می‌شود. نوشیدن یک لیوان آب پیش از غذا و در طول روز به کنترل اشتها کمک می‌کند.'],
+['ورزش','🚶‍♀️','پیاده‌روی، شروع ساده','توصیه سازمان جهانی بهداشت حدود ۱۵۰ دقیقه فعالیت متوسط در هفته است؛ یعنی روزی ۳۰ دقیقه تندروی. اگر تازه شروع کرده‌اید با ۱۰ دقیقه شروع کنید.'],
+['ورزش','💪','تمرین قدرتی','دو جلسه تمرین مقاومتی در هفته (با وزنه سبک یا وزن بدن) متابولیسم را بالاتر نگه می‌دارد و فرم بدن را بهتر می‌کند.'],
+['سبک زندگی','😴','خواب و وزن','کم‌خوابی اشتهای شیرینی و پرکالری را بیشتر می‌کند. هدف‌گذاری برای ۷ تا ۹ ساعت خواب شبانه به موفقیت رژیم کمک می‌کند.'],
+['سبک زندگی','⚖️','نوسان روزانه وزن','وزن در طول روز و هفته یک تا دو کیلو بالا و پایین می‌شود (آب، نمک، چرخه ماهانه). روند چند هفته را ببینید، نه یک روز را.'],
+['ذهن','🧠','خوردن هیجانی','قبل از خوردن بپرسید: گرسنه‌ام یا ناراحت؟ ده دقیقه صبر، آب نوشیدن یا قدم‌زدن اغلب میل را کم می‌کند.'],
+['ذهن','🌷','لغزش یعنی شکست نیست','یک وعده بیشتر خوردن مسیر را خراب نمی‌کند. وعده بعدی را عادی ادامه دهید و خودتان را سرزنش نکنید.']];
+const ACOL={'تغذیه':'#16a34a','ورزش':'#ec4899','سبک زندگی':'#8b5cf6','ذهن':'#3b82f6'};
+function learn(){return `<div class="card"><h3 style="color:var(--info)">📚 آموزش و نکات</h3><input id="lq" placeholder="🔍 جستجو (مثلاً آب، خواب، پروتئین)" oninput="lf()">
+<div id="la">${ART.map(a=>`<details class="art" data-t="${a[0]} ${a[2]} ${a[3]}"><summary><span class="tag" style="background:${ACOL[a[0]]}">${a[0]}</span> ${a[1]} ${a[2]}</summary><p>${a[3]}</p></details>`).join('')}</div>
+<p id="ln" style="display:none">موردی پیدا نشد.</p><small>⚕️ این مطالب آموزشی است و جایگزین نظر پزشک نیست. در بارداری، بیماری یا مصرف دارو حتماً با پزشک یا متخصص تغذیه مشورت کنید.</small></div>`}
+function lf(){const q=$('#lq').value.trim();let n=0;document.querySelectorAll('#la .art').forEach(e=>{const h=!e.dataset.t.includes(q);e.style.display=h?'none':'';if(!h)n++});$('#ln').style.display=n?'none':''}
+/* یادآورها (داخل پروفایل) */
+const remG=()=>S_().rem||{water:0,weigh:0,move:0,wt:'08:00',mt:'18:00'};
+function remTog(k){const r=S_().rem=remG();r[k]=r[k]?0:1;saveDB();if(r[k]&&'Notification'in window&&Notification.permission=='default')Notification.requestPermission();render()}
+function remSet(k,v){const r=S_().rem=remG();r[k]=v;saveDB()}
+function remCard(){const r=remG(),np='Notification'in window?Notification.permission:'denied';
+const b=(k,t)=>`<button class="${r[k]?'on':''}" onclick="remTog('${k}')">${t}</button>`;
+return `<div class="card"><h3>🔔 یادآورها</h3><div class="seg">${b('water','💧 آب')}${b('weigh','⚖️ وزن')}${b('move','🏃‍♀️ ورزش')}</div>
+<div class="row" style="margin-top:6px"><div>ساعت وزن‌کشی<input type="time" dir="ltr" value="${r.wt}" onchange="remSet('wt',this.value)"></div><div>ساعت ورزش<input type="time" dir="ltr" value="${r.mt}" onchange="remSet('mt',this.value)"></div></div>
+<small>آب: هر دو ساعت از ۹ صبح تا ۹ شب. ${np=='granted'?'✅ اعلان مرورگر فعال است.':np=='denied'?'⚠️ اعلان مرورگر مجاز نیست؛ یادآورها فقط داخل برنامه نمایش داده می‌شوند.':'برای اعلان، اجازه مرورگر را بدهید.'} یادآورها وقتی برنامه باز یا در پس‌زمینه باشد کار می‌کنند.</small></div>`}
+function notify(t){toast(t);try{if('Notification'in window&&Notification.permission=='granted')navigator.serviceWorker.ready.then(r=>r.showNotification('اندام نو',{body:t,icon:'icon.svg',dir:'rtl',lang:'fa'}))}catch(e){}}
+function remTick(){if(!me||!U()||!U().data||!P())return;const r=S_().rem;if(!r)return;const n=new Date(),h=n.getHours(),m=n.getMinutes(),hm=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
+const f=(k,t)=>{const key='rem'+k+todayISO()+hm;try{if(localStorage.getItem(key))return;localStorage.setItem(key,1)}catch(e){}notify(t)};
+if(r.water&&m==0&&h>=9&&h<=21&&h%2==1)f('w','💧 وقت نوشیدن یک لیوان آب!');
+if(r.weigh&&hm==r.wt)f('g','⚖️ وقت وزن‌کشی صبحگاهی است');
+if(r.move&&hm==r.mt)f('m','🏃‍♀️ کمی تحرک؛ فقط ۱۵ دقیقه راه برو!')}
+setInterval(remTick,20000);
 </script></body></html>
