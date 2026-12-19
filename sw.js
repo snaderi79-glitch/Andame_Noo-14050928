@@ -1,5 +1,5 @@
 // سرویس‌ورکر اندام نو: آفلاین پایه + کش هوشمند
-const C='andamno-v5',SHELL=['./','./index.html','./icon.svg','./manifest.json','./firebase-config.js'];
+const C='andamno-v6',SHELL=['./','./index.html','./icon.svg','./manifest.json','./firebase-config.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>clients.claim()))});
 self.addEventListener('fetch',e=>{

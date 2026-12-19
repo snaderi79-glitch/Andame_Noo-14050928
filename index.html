@@ -140,6 +140,10 @@ details.art[open]{animation:up .4s var(--ease)}
 .fld input:focus{border:0}.fld .eye{width:36px;padding:0;margin:0;background:transparent;box-shadow:none;font-size:16px}
 .auth .cta{margin-top:10px;padding:14px;font-size:16px}.sw{text-align:center;margin:12px 0 0}.sw a{color:var(--p);font-weight:bold;cursor:pointer}
 .chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:8px 0;cursor:pointer}.chk input{width:20px;height:20px;flex:none;margin:2px 0;padding:0}
+nav{overflow:visible}nav a{position:relative}.dot{position:absolute;top:2px;right:calc(50% - 26px);background:#e11d48;color:#fff;border-radius:10px;font-size:10px;min-width:18px;height:18px;line-height:18px;text-align:center;padding:0 4px;box-shadow:0 2px 6px #e11d4888}
+.mg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px}
+.mi{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--soft);color:var(--ink);box-shadow:none;padding:14px 4px;border:2px solid transparent;font-size:13px}
+.mi span{font-size:28px}.mi.on{border-color:var(--c);background:var(--card)}
 </style></head><body>
 <div id="splash" aria-hidden="true"><svg viewBox="0 0 100 100" fill="none"><circle cx="50" cy="26" r="7"/><path d="M50 35C37 38 41 52 45 58C39 70 39 78 37 86L63 86C61 78 61 70 55 58C59 52 63 38 50 35Z"/></svg></div>
 <div id="wm"><svg viewBox="0 0 100 100" fill="currentColor"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="50" cy="26" r="7"/><path d="M50 35C37 38 41 52 45 58C39 70 39 78 37 86L63 86C61 78 61 70 55 58C59 52 63 38 50 35Z"/><path d="M68 40c10-2 14 6 8 12-6-2-9-6-8-12Z" opacity=".7"/></svg><b>اندام نو</b></div>
@@ -297,7 +301,7 @@ if(U().banned){$('#nav').innerHTML='';$('#app').innerHTML='<div class="card" sty
 if(U().status&&U().status!='approved'&&U().role!='admin')return pendingView();
 if(!P())return onboard();
 setAv();admBoot();$('#today').textContent=`${U().data.profile.name||me} · ${jf(todayISO())}`;
-$('#nav').innerHTML=tabs().map(t=>`<a class="${tab==t[0]?'on':''}" style="--c:${t[3]}" onclick="tab='${t[0]}';render()"><span>${t[1]}</span>${t[2]}</a>`).join('');
+$('#nav').innerHTML=navHTML();
 $('#app').innerHTML=({home,weight,chart:chartTab,road:roadmap,food,act,cmp,chal,learn,prof,admin})[tab]();window.scrollTo(0,0)}
 function targetPreview(){const h=+$('#ht').value;if(!h)return;$('#tp').innerHTML=`BMI ۲۲٫۵ → <b>${R1(bmiW(h,22.5))}</b> کیلو &nbsp;|&nbsp; BMI ۲۴٫۵ → <b>${R1(bmiW(h,24.5))}</b> کیلو`}
 function onboard(){$('#nav').innerHTML='';$('#today').textContent='تکمیل مشخصات';
@@ -371,7 +375,7 @@ rows.map(r=>`<div class="card"><h3>${r[0]} — ۷ روز اخیر</h3>${bars(day
 `<div class="card"><h3>تراز کالری امروز</h3><div class="msg" style="--c:${net<0?'#10b981':'#e11d48'}">مصرف − (متابولیسم + ورزش) = <b>${FA(Math.round(net))}</b> ${net<0?'(کسری؛ مناسب کاهش وزن ✅)':'(مازاد)'}</div></div>`}
 /* ===== پروفایل ===== */
 const AVS=['👩','👩‍🦰','👩‍🦱','👱‍♀️','👩‍🦳','🧕','👸','🦸‍♀️','🧚‍♀️','💃','🌸','🌷','🦋','🐱','🐰','🦄','🍓','⭐'];
-function prof(){return prof0()+remCard()}function prof0(){const p=P(),pl=BILLING.plans.find(x=>x.id==U().plan)||BILLING.plans[0];
+function prof(){return prof0()+remCard()+idCard()}function prof0(){const p=P(),pl=BILLING.plans.find(x=>x.id==U().plan)||BILLING.plans[0];
 return `<div class="card" style="text-align:center"><div class="av" style="width:90px;height:90px;font-size:52px;margin:auto">${S_().avatar.t=='i'?`<img src="${S_().avatar.v}">`:S_().avatar.v}</div>
 <h3>${p.name||me}</h3><span class="pill">@${me}</span> <span class="pill">پلن: ${pl.name}</span></div>
 <div class="card"><h3>🎭 آواتار</h3><div class="avs">${AVS.map(a=>`<span onclick="setAvatar('e','${a}')">${a}</span>`).join('')}</div></div>
@@ -519,5 +523,22 @@ const approveU=id=>{const u=(ADM.find(x=>x[0]==id)||[0,{}])[1].username;if(confi
 const rejectU=id=>{if(confirm('این درخواست رد شود؟'))setSt(id,'rejected')};
 function admBoot(){if(U().role=='admin'&&!window.admLoaded){window.admLoaded=1;FB.list().then(l=>{ADM=l;render()}).catch(()=>{})}}
 Object.assign(window,{pendingView,recheck,pendCard,approveU,rejectU,admBoot,pendN});
+})();
+</script><script>
+/* ===== نوار پایین ساده‌تر + منوی «بیشتر» + کارت حساب (UID) ===== */
+(()=>{
+const MAIN=['home','weight','food','chal'];
+const pn=()=>ADM.filter(x=>x[1].status=='pending').length;
+function navHTML(){const all=tabs(),main=all.filter(t=>MAIN.includes(t[0])),more=all.filter(t=>!MAIN.includes(t[0])),cur=more.find(t=>t[0]==tab),n=U().role=='admin'?pn():0;
+const a=t=>`<a class="${tab==t[0]?'on':''}" style="--c:${t[3]}" onclick="tab='${t[0]}';render()"><span>${t[1]}</span>${t[2].replace(/ \(.*/,'')}</a>`;
+return main.map(a).join('')+`<a class="${cur?'on':''}" style="--c:#a855f7" onclick="moreMenu()"><span>${cur?cur[1]:'☰'}</span>${cur?cur[2].replace(/ \(.*/,''):'بیشتر'}${n?`<b class="dot">${FA(n)}</b>`:''}</a>`}
+function moreMenu(){const more=tabs().filter(t=>!MAIN.includes(t[0])),n=pn();
+$('#mod').innerHTML=`<div class="modal" onclick="if(event.target==this)closeMore()"><div><h3>همه بخش‌ها</h3><div class="mg">${more.map(t=>`<button class="mi ${tab==t[0]?'on':''}" style="--c:${t[3]}" onclick="tab='${t[0]}';closeMore();render()"><span>${t[1]}</span>${t[2].replace(/ \(.*/,'')}${t[0]=='admin'&&n?`<b class="dot">${FA(n)}</b>`:''}</button>`).join('')}</div><button class="g" onclick="closeMore()">بستن</button></div></div>`}
+const closeMore=()=>{$('#mod').innerHTML=''};
+function idCard(){const ad=U().role=='admin';
+return `<div class="card"><h3>🪪 حساب من</h3><div>نقش: <b>${ad?'🛡️ مدیر':'کاربر'}</b></div><div>شناسه (UID): <code dir="ltr" style="word-break:break-all">${me}</code></div>
+<button class="g sm" style="margin-top:6px" onclick="navigator.clipboard&&navigator.clipboard.writeText(me).then(()=>toast('کپی شد ✅'))">📋 کپی شناسه</button>
+${ad?'':'<small>اگر مدیر برنامه هستید: Firebase Console ← Firestore ← کالکشن admins ← Document ID را همین شناسه بگذارید؛ سپس خروج و ورود دوباره.</small>'}</div>`}
+Object.assign(window,{navHTML,moreMenu,closeMore,idCard});
 })();
 </script></body></html>
