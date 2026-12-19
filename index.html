@@ -130,6 +130,15 @@ nav a.on{color:#fff;box-shadow:0 6px 14px -4px var(--c);margin:2px}nav a.on span
 details.art{background:var(--soft);border-radius:16px;padding:10px 12px;margin:8px 0;border-right:5px solid var(--info)}
 details.art summary{cursor:pointer;font-weight:bold}details.art p{margin:8px 0 2px}
 details.art[open]{animation:up .4s var(--ease)}
+/* ===== صفحه ورود ===== */
+.hero{text-align:center;padding:18px 8px 6px;color:var(--p)}.hero svg{width:84px;animation:bob 6s ease-in-out infinite;filter:drop-shadow(0 8px 14px #d946a855)}
+.hero h2{margin:6px 0 2px;font-size:28px;background:linear-gradient(135deg,#ec4899,#a855f7);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{margin:0 0 10px;color:var(--ink);opacity:.8}.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.chips span{background:var(--card);border:1px solid var(--line);color:var(--ink);padding:4px 12px;border-radius:20px;font-size:12px;backdrop-filter:blur(8px)}
+.auth{margin:10px auto}.fld{display:flex;align-items:center;gap:6px;border:2px solid var(--line);background:var(--fld);border-radius:14px;padding:0 12px;margin:8px 0;transition:.2s}
+.fld:focus-within{border-color:var(--p);box-shadow:0 0 0 4px #d946a822}.fld input{border:0;background:transparent;margin:0;padding:12px 2px;box-shadow:none!important}
+.fld input:focus{border:0}.fld .eye{width:36px;padding:0;margin:0;background:transparent;box-shadow:none;font-size:16px}
+.auth .cta{margin-top:10px;padding:14px;font-size:16px}.sw{text-align:center;margin:12px 0 0}.sw a{color:var(--p);font-weight:bold;cursor:pointer}
 </style></head><body>
 <div id="splash" aria-hidden="true"><svg viewBox="0 0 100 100" fill="none"><circle cx="50" cy="26" r="7"/><path d="M50 35C37 38 41 52 45 58C39 70 39 78 37 86L63 86C61 78 61 70 55 58C59 52 63 38 50 35Z"/></svg></div>
 <div id="wm"><svg viewBox="0 0 100 100" fill="currentColor"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="50" cy="26" r="7"/><path d="M50 35C37 38 41 52 45 58C39 70 39 78 37 86L63 86C61 78 61 70 55 58C59 52 63 38 50 35Z"/><path d="M68 40c10-2 14 6 8 12-6-2-9-6-8-12Z" opacity=".7"/></svg><b>اندام نو</b></div>
@@ -206,12 +215,19 @@ try{await FB.login(u,p)}catch(e){return alert(errFa(e))}}
 const logout=async()=>{await FB.logout();me=null;DB.users={};render()}
 let authMode='login';
 function authView(){$('#nav').innerHTML='';$('#hav').innerHTML='🌸';$('#today').textContent='خوش آمدید';
-$('#app').innerHTML=`<div class="card auth"><div class="seg"><button class="${authMode=='login'?'on':''}" onclick="authMode='login';render()">ورود</button><button class="${authMode=='reg'?'on':''}" onclick="authMode='reg';render()">ثبت‌نام</button></div>
-<h3 style="margin-top:12px">${authMode=='login'?'🔐 ورود به اندام نو':'🌷 ساخت حساب'}</h3>
-<input id="un" placeholder="نام کاربری (انگلیسی)" autocapitalize="none" autocomplete="username" dir="ltr">
-<input id="pw" type="password" placeholder="رمز عبور" autocomplete="current-password" dir="ltr">
-${authMode=='reg'?'<input id="pw2" type="password" placeholder="تکرار رمز" dir="ltr">':''}
-<button onclick="${authMode=='login'?'doLogin()':'doRegister()'}">${authMode=='login'?'ورود':'ثبت‌نام رایگان'}</button></div>`}
+const L=authMode=='login';
+$('#app').innerHTML=`<section class="hero"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="50" cy="26" r="7"/><path d="M50 35C37 38 41 52 45 58C39 70 39 78 37 86L63 86C61 78 61 70 55 58C59 52 63 38 50 35Z"/><path d="M68 40c10-2 14 6 8 12-6-2-9-6-8-12Z" opacity=".7"/></svg>
+<h2>اندام نو</h2><p>گام‌به‌گام تا وزن دلخواه؛ با آموزش، پیگیری و انگیزه 💕</p>
+<div class="chips"><span>📈 پیگیری وزن</span><span>🏆 چالش هفتگی</span><span>📚 آموزش</span><span>🔔 یادآور</span></div></section>
+<div class="card auth"><div class="seg"><button class="${L?'on':''}" onclick="authMode='login';render()">ورود</button><button class="${L?'':'on'}" onclick="authMode='reg';render()">ثبت‌نام</button></div>
+<h3 style="margin-top:14px">${L?'🔐 خوش برگشتی!':'🌷 ساخت حساب رایگان'}</h3>
+<label class="fld"><span>👤</span><input id="un" placeholder="نام کاربری (انگلیسی)" autocapitalize="none" autocomplete="username" dir="ltr"></label>
+<label class="fld"><span>🔒</span><input id="pw" type="password" placeholder="رمز عبور" autocomplete="${L?'current-password':'new-password'}" dir="ltr"><button type="button" class="eye" aria-label="نمایش رمز" onclick="togPw()">👁️</button></label>
+${L?'':'<label class="fld"><span>🔁</span><input id="pw2" type="password" placeholder="تکرار رمز" autocomplete="new-password" dir="ltr"></label><small>نام کاربری: ۳ تا ۲۰ حرف انگلیسی، عدد یا _ · رمز حداقل ۶ کاراکتر</small>'}
+<button class="cta" onclick="${L?'doLogin()':'doRegister()'}">${L?'ورود به برنامه':'ثبت‌نام رایگان 🚀'}</button>
+<p class="sw">${L?'حساب نداری؟ <a onclick="authMode=\'reg\';render()">ثبت‌نام کن</a>':'قبلاً ثبت‌نام کرده‌ای؟ <a onclick="authMode=\'login\';render()">وارد شو</a>'}</p></div>`;
+$('#app').onkeydown=e=>{if(e.key=='Enter'&&e.target.matches('#un,#pw,#pw2'))(authMode=='login'?doLogin:doRegister)()}}
+function togPw(){document.querySelectorAll('#pw,#pw2').forEach(i=>i.type=i.type=='password'?'text':'password')}
 /* ===== مدل داده ===== */
 const P=()=>S_().profile;
 const dates=()=>Object.keys(S_().w).sort();
@@ -415,6 +431,7 @@ $('#nav').setAttribute('aria-label','ناوبری اصلی');
 const app=$('#app');new MutationObserver(()=>{if(app.children.length==1&&/در حال بارگذاری/.test(app.textContent))app.innerHTML='<div class="sk"></div><div class="sk" style="height:170px"></div><div class="sk"></div>'}).observe(app,{childList:true});
 })();
 </script><script>
+(()=>{
 /* ===== امکانات جدید: چالش هفتگی، نشان و سطح، آموزش، یادآور ===== */
 const dayHas=d=>{const s=S_(),a=s.act[d]||{};return !!(s.w[d]||mealCal(d)>0||a.steps||a.min||a.water||a.sleep)};
 const allDays=()=>{const s=S_();return[...new Set([...Object.keys(s.w),...Object.keys(s.meals),...Object.keys(s.act)])].sort()};
@@ -477,4 +494,6 @@ if(r.water&&m==0&&h>=9&&h<=21&&h%2==1)f('w','💧 وقت نوشیدن یک لی�
 if(r.weigh&&hm==r.wt)f('g','⚖️ وقت وزن‌کشی صبحگاهی است');
 if(r.move&&hm==r.mt)f('m','🏃‍♀️ کمی تحرک؛ فقط ۱۵ دقیقه راه برو!')}
 setInterval(remTick,20000);
+Object.assign(window,{chal,learn,lvCard,remCard,lf,remTog,remSet});
+})();
 </script></body></html>
