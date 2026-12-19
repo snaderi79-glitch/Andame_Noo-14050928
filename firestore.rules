@@ -8,12 +8,16 @@ service cloud.firestore {
     }
     match /users/{uid} {
       allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      // ثبت‌نام همیشه با وضعیت «در انتظار» ساخته می‌شود؛ کاربر نمی‌تواند خودش را تایید کند
       allow create: if request.auth.uid == uid
-        && request.resource.data.banned == false && request.resource.data.plan == 'free';
+        && request.resource.data.banned == false
+        && request.resource.data.plan == 'free'
+        && request.resource.data.status == 'pending';
+      // کاربر فقط وقتی تایید و مسدود نشده باشد می‌تواند فقط فیلد data را تغییر دهد (کاربران قدیمی بدون فیلد status تایید‌شده حساب می‌شوند)
       allow update: if isAdmin() || (request.auth.uid == uid
         && resource.data.banned == false
-        && request.resource.data.banned == false
-        && request.resource.data.plan == resource.data.plan);
+        && resource.data.get('status', 'approved') == 'approved'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['data']));
       allow delete: if isAdmin();
     }
   }

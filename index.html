@@ -139,6 +139,7 @@ details.art[open]{animation:up .4s var(--ease)}
 .fld:focus-within{border-color:var(--p);box-shadow:0 0 0 4px #d946a822}.fld input{border:0;background:transparent;margin:0;padding:12px 2px;box-shadow:none!important}
 .fld input:focus{border:0}.fld .eye{width:36px;padding:0;margin:0;background:transparent;box-shadow:none;font-size:16px}
 .auth .cta{margin-top:10px;padding:14px;font-size:16px}.sw{text-align:center;margin:12px 0 0}.sw a{color:var(--p);font-weight:bold;cursor:pointer}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:8px 0;cursor:pointer}.chk input{width:20px;height:20px;flex:none;margin:2px 0;padding:0}
 </style></head><body>
 <div id="splash" aria-hidden="true"><svg viewBox="0 0 100 100" fill="none"><circle cx="50" cy="26" r="7"/><path d="M50 35C37 38 41 52 45 58C39 70 39 78 37 86L63 86C61 78 61 70 55 58C59 52 63 38 50 35Z"/></svg></div>
 <div id="wm"><svg viewBox="0 0 100 100" fill="currentColor"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="50" cy="26" r="7"/><path d="M50 35C37 38 41 52 45 58C39 70 39 78 37 86L63 86C61 78 61 70 55 58C59 52 63 38 50 35Z"/><path d="M68 40c10-2 14 6 8 12-6-2-9-6-8-12Z" opacity=".7"/></svg><b>اندام نو</b></div>
@@ -207,8 +208,8 @@ const errFa=e=>({'auth/email-already-in-use':'این نام کاربری قبل�
 async function loadUser(uid){let d=await FB.get(uid);if(!d)return null;d.role=(await FB.isAdmin(uid))?'admin':'user';DB.users[uid]=d;me=uid;return d}
 async function doRegister(){const u=$('#un').value.trim().toLowerCase(),p=$('#pw').value;
 if(!/^[a-z0-9_]{3,20}$/.test(u))return alert('نام کاربری: ۳ تا ۲۰ حرف انگلیسی، عدد یا _');
-if(p.length<6)return alert('رمز عبور حداقل ۶ کاراکتر');if($('#pw2').value!==p)return alert('تکرار رمز یکسان نیست');
-try{window.regBusy=true;await FB.register(u,p,{username:u,banned:false,plan:'free',created:todayISO(),data:emptyData()});window.regBusy=false;await loadUser((await FBuid()));render()}catch(e){window.regBusy=false;alert(errFa(e))}}
+if(p.length<6)return alert('رمز عبور حداقل ۶ کاراکتر');if($('#pw2').value!==p)return alert('تکرار رمز یکسان نیست');if(!$('#tc').checked)return alert('لطفاً تیک تایید درخواست عضویت را بزنید');
+try{window.regBusy=true;await FB.register(u,p,{username:u,banned:false,plan:'free',status:'pending',note:($('#nt')?$('#nt').value.trim().slice(0,80):''),created:todayISO(),data:emptyData()});window.regBusy=false;await loadUser((await FBuid()));render()}catch(e){window.regBusy=false;alert(errFa(e))}}
 let curUid=null;const FBuid=async()=>curUid;
 async function doLogin(){const u=$('#un').value.trim().toLowerCase(),p=$('#pw').value;
 try{await FB.login(u,p)}catch(e){return alert(errFa(e))}}
@@ -223,7 +224,7 @@ $('#app').innerHTML=`<section class="hero"><svg viewBox="0 0 100 100" fill="curr
 <h3 style="margin-top:14px">${L?'🔐 خوش برگشتی!':'🌷 ساخت حساب رایگان'}</h3>
 <label class="fld"><span>👤</span><input id="un" placeholder="نام کاربری (انگلیسی)" autocapitalize="none" autocomplete="username" dir="ltr"></label>
 <label class="fld"><span>🔒</span><input id="pw" type="password" placeholder="رمز عبور" autocomplete="${L?'current-password':'new-password'}" dir="ltr"><button type="button" class="eye" aria-label="نمایش رمز" onclick="togPw()">👁️</button></label>
-${L?'':'<label class="fld"><span>🔁</span><input id="pw2" type="password" placeholder="تکرار رمز" autocomplete="new-password" dir="ltr"></label><small>نام کاربری: ۳ تا ۲۰ حرف انگلیسی، عدد یا _ · رمز حداقل ۶ کاراکتر</small>'}
+${L?'':'<label class="fld"><span>🔁</span><input id="pw2" type="password" placeholder="تکرار رمز" autocomplete="new-password" dir="ltr"></label><label class="fld"><span>🪪</span><input id="nt" maxlength="80" placeholder="نام و توضیح کوتاه برای مدیر (اختیاری)"></label><label class="chk"><input type="checkbox" id="tc"> اطلاعات من صحیح است و درخواست عضویت را تایید می‌کنم؛ پس از تایید نهایی مدیر فعال می‌شود.</label><small>نام کاربری: ۳ تا ۲۰ حرف انگلیسی، عدد یا _ · رمز حداقل ۶ کاراکتر</small>'}
 <button class="cta" onclick="${L?'doLogin()':'doRegister()'}">${L?'ورود به برنامه':'ثبت‌نام رایگان 🚀'}</button>
 <p class="sw">${L?'حساب نداری؟ <a onclick="authMode=\'reg\';render()">ثبت‌نام کن</a>':'قبلاً ثبت‌نام کرده‌ای؟ <a onclick="authMode=\'login\';render()">وارد شو</a>'}</p></div>`;
 $('#app').onkeydown=e=>{if(e.key=='Enter'&&e.target.matches('#un,#pw,#pw2'))(authMode=='login'?doLogin:doRegister)()}}
@@ -287,14 +288,15 @@ return h+`<div class="r" style="margin-top:6px"><div class="cell" style="backgro
 /* ===== صفحات ===== */
 let tab='home',cm='d',selDate=todayISO();
 function tabs(){const t=[['home','🏠','خانه','#d946a8'],['weight','⚖️','وزن','#8b5cf6'],['chart','📈','نمودار','#10b981'],['road','🗺️','گام‌ها','#f59e0b'],['food','🍽️','غذا','#fb7185'],['act','🏃‍♀️','تحرک','#ec4899'],['cmp','📊','مقایسه','#06b6d4'],['chal','🏆','چالش','#16a34a'],['learn','📚','آموزش','#3b82f6'],['prof','👤','پروفایل','#a855f7']];
-if(U().role=='admin')t.push(['admin','🛡️','مدیریت','#4a2040']);return t}
+if(U().role=='admin')t.push(['admin','🛡️','مدیریت'+pendN(),'#4a2040']);return t}
 function setAv(){const a=S_().avatar;$('#hav').innerHTML=a.t=='i'?`<img src="${a.v}">`:a.v}
 function render(){
 if(!ready){$('#app').innerHTML='<div class="card" style="text-align:center">⏳ در حال بارگذاری...</div>';return}
 if(!me||!DB.users[me])return authView()
 if(U().banned){$('#nav').innerHTML='';$('#app').innerHTML='<div class="card" style="text-align:center"><h3>⛔ حساب شما مسدود شده است</h3><button onclick="logout()">خروج</button></div>';return}
+if(U().status&&U().status!='approved'&&U().role!='admin')return pendingView();
 if(!P())return onboard();
-setAv();$('#today').textContent=`${U().data.profile.name||me} · ${jf(todayISO())}`;
+setAv();admBoot();$('#today').textContent=`${U().data.profile.name||me} · ${jf(todayISO())}`;
 $('#nav').innerHTML=tabs().map(t=>`<a class="${tab==t[0]?'on':''}" style="--c:${t[3]}" onclick="tab='${t[0]}';render()"><span>${t[1]}</span>${t[2]}</a>`).join('');
 $('#app').innerHTML=({home,weight,chart:chartTab,road:roadmap,food,act,cmp,chal,learn,prof,admin})[tab]();window.scrollTo(0,0)}
 function targetPreview(){const h=+$('#ht').value;if(!h)return;$('#tp').innerHTML=`BMI ۲۲٫۵ → <b>${R1(bmiW(h,22.5))}</b> کیلو &nbsp;|&nbsp; BMI ۲۴٫۵ → <b>${R1(bmiW(h,24.5))}</b> کیلو`}
@@ -396,10 +398,10 @@ function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(ne
 function admin(){if(U().role!='admin')return'';
 if(!window.admLoaded){window.admLoaded=1;FB.list().then(l=>{ADM=l;render()});}
 const us=ADM;
-return `<div class="card"><h3>🛡️ مدیریت کاربران (${FA(us.length)})</h3><button class="g" onclick="window.admLoaded=0;render()">🔄 بازخوانی</button><table><tr><th>کاربر</th><th>پلن</th><th>وضعیت</th><th></th></tr>
+return pendCard()+`<div class="card"><h3>🛡️ مدیریت کاربران (${FA(us.length)})</h3><button class="g" onclick="window.admLoaded=0;render()">🔄 بازخوانی</button><table><tr><th>کاربر</th><th>پلن</th><th>وضعیت</th><th></th></tr>
 ${us.map(([id,x])=>{const self=id==me;return `<tr><td>${x.username}${self?' 👑':''}<br><small>${x.created?jf(x.created):''}</small></td>
 <td><select style="padding:4px;margin:0" onchange="FB.save('${id}',{plan:this.value})">${BILLING.plans.map(p=>`<option value=${p.id} ${x.plan==p.id?'selected':''}>${p.name}</option>`).join('')}</select></td>
-<td>${x.banned?'<span class="tag" style="background:#e11d48">مسدود</span>':'<span class="tag" style="background:#10b981">فعال</span>'}</td>
+<td>${x.banned?'<span class="tag" style="background:#e11d48">مسدود</span>':x.status=='pending'?'<span class="tag" style="background:#f59e0b">در انتظار</span>':x.status=='rejected'?'<span class="tag" style="background:#6b7280">ردشده</span>':'<span class="tag" style="background:#10b981">فعال</span>'}</td>
 <td>${self?'':`<button class="sm ${x.banned?'s':'d'}" onclick="ban('${id}',${!x.banned})">${x.banned?'آزاد':'Ban'}</button> <button class="sm d" onclick="delU('${id}')">حذف</button>`}</td></tr>`}).join('')}</table></div>`}
 async function ban(id,v){await FB.save(id,{banned:v});window.admLoaded=0;render()}
 async function delU(id){if(confirm('حذف اطلاعات این کاربر؟')){await FB.del(id);window.admLoaded=0;render()}}
@@ -494,6 +496,28 @@ if(r.water&&m==0&&h>=9&&h<=21&&h%2==1)f('w','💧 وقت نوشیدن یک لی�
 if(r.weigh&&hm==r.wt)f('g','⚖️ وقت وزن‌کشی صبحگاهی است');
 if(r.move&&hm==r.mt)f('m','🏃‍♀️ کمی تحرک؛ فقط ۱۵ دقیقه راه برو!')}
 setInterval(remTick,20000);
-Object.assign(window,{chal,learn,lvCard,remCard,lf,remTog,remSet});
+Object.assign(window,{chal,learn,lvCard,remCard,lf,remTog,remSet,toast});
+})();
+</script><script>
+/* ===== تایید ثبت‌نام توسط مدیر ===== */
+(()=>{
+const pend=()=>ADM.filter(x=>x[1].status=='pending');
+const pendN=()=>{const n=pend().length;return n?' ('+FA(n)+')':''};
+function pendingView(){const st=U().status;$('#nav').innerHTML='';$('#today').textContent=st=='rejected'?'درخواست رد شد':'در انتظار تایید';
+$('#app').innerHTML=`<div class="card" style="text-align:center"><div style="font-size:54px">${st=='rejected'?'🚫':'⏳'}</div>
+<h3>${st=='rejected'?'درخواست عضویت تایید نشد':'درخواست شما ثبت شد'}</h3>
+<p>${st=='rejected'?'مدیر درخواست شما را تایید نکرده است. برای پیگیری با پشتیبانی تماس بگیرید.':'مدیر پس از بررسی، عضویت شما را تایید نهایی می‌کند. پس از آن می‌توانید وارد برنامه شوید.'}</p>
+<div class="msg" style="--c:#f59e0b;text-align:right"><small>نام کاربری: <b dir="ltr">${U().username}</b>${U().note?'<br>توضیح شما: '+U().note.replace(/</g,'&lt;'):''}</small></div>
+<button onclick="recheck()">🔄 بررسی وضعیت</button><button class="g" onclick="logout()">خروج</button></div>`}
+async function recheck(){try{await loadUser(me)}catch(e){}render()}
+function pendCard(){const l=pend();if(!l.length)return'';
+return `<div class="card" style="border:2px solid #f59e0b"><h3>📩 درخواست‌های ثبت‌نام (${FA(l.length)})</h3><small>پس از بررسی، تایید نهایی را بزنید.</small>
+${l.map(([id,x])=>`<div class="msg" style="--c:#f59e0b"><b dir="ltr">${x.username}</b> <small>· ${x.created?jf(x.created):''}</small>${x.note?'<br><small>'+String(x.note).replace(/</g,'&lt;')+'</small>':''}
+<div class="row" style="margin-top:6px"><button class="s sm" onclick="approveU('${id}')">✅ تایید نهایی</button><button class="d sm" onclick="rejectU('${id}')">رد</button></div></div>`).join('')}</div>`}
+async function setSt(id,st,msg){try{await FB.save(id,{status:st,decidedAt:todayISO()});window.admLoaded=0;render();if(msg)toast(msg)}catch(e){alert(errFa(e))}}
+const approveU=id=>{const u=(ADM.find(x=>x[0]==id)||[0,{}])[1].username;if(confirm(`تایید نهایی عضویت «${u}»؟`))setSt(id,'approved','✅ عضویت تایید شد')};
+const rejectU=id=>{if(confirm('این درخواست رد شود؟'))setSt(id,'rejected')};
+function admBoot(){if(U().role=='admin'&&!window.admLoaded){window.admLoaded=1;FB.list().then(l=>{ADM=l;render()}).catch(()=>{})}}
+Object.assign(window,{pendingView,recheck,pendCard,approveU,rejectU,admBoot,pendN});
 })();
 </script></body></html>
