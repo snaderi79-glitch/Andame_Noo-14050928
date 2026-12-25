@@ -153,18 +153,22 @@ nav{overflow:visible}nav a{position:relative}.dot{position:absolute;top:2px;righ
 import {firebaseConfig} from './firebase-config.js';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import {getFirestore,doc,getDoc,setDoc,updateDoc,deleteDoc,getDocs,collection} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import {getFirestore,doc,getDoc,setDoc,updateDoc,deleteDoc,getDocs,collection,runTransaction,getDocsFromServer} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 const em=u=>u+'@andamno.app';
 window.FBres({
  onAuth:cb=>onAuthStateChanged(auth,cb),
- register:async(u,p,d)=>{const c=await createUserWithEmailAndPassword(auth,em(u),p);await setDoc(doc(db,'users',c.user.uid),d);return c.user.uid},
+ register:async(u,p,d)=>{let c;try{c=await createUserWithEmailAndPassword(auth,em(u),p);}catch(e){if(e.code!=='auth/email-already-in-use')throw e;try{c=await signInWithEmailAndPassword(auth,em(u),p);}catch(loginError){if(['auth/invalid-credential','auth/wrong-password'].includes(loginError.code))throw e;throw loginError;}}
+ const uid=c.user.uid,ref=doc(db,'users',uid);try{return await runTransaction(db,async tx=>{const snap=await tx.get(ref);if(snap.exists())return {uid,existing:true};tx.set(ref,d);return {uid,existing:false};});}catch(e){await signOut(auth).catch(()=>{});if(e.code==='permission-denied')throw Object.assign(new Error('ثبت درخواست در پایگاه داده مجاز نیست.'),{code:'registration/profile-permission-denied'});throw e;}},
+ resetPassword:(uid,password)=>httpsCallable(getFunctions(app),'adminResetPassword')({uid,password}),
+ decide:(uid,expected,patch)=>runTransaction(db,async tx=>{const ref=doc(db,'users',uid),x=await tx.get(ref);if(!x.exists()||(x.data().status??null)!==expected)throw new Error('وضعیت حساب تغییر کرده است؛ فهرست را بازخوانی کنید.');tx.update(ref,patch);}),
  login:(u,p)=>signInWithEmailAndPassword(auth,em(u),p),
  logout:()=>signOut(auth),
  get:async uid=>{const x=await getDoc(doc(db,'users',uid));return x.exists()?x.data():null},
  isAdmin:async uid=>{try{return (await getDoc(doc(db,'admins',uid))).exists()}catch(e){return false}},
  save:(uid,d)=>updateDoc(doc(db,'users',uid),d),
- list:async()=>(await getDocs(collection(db,'users'))).docs.map(x=>[x.id,x.data()]),
+ list:async()=>(await getDocsFromServer(collection(db,'users'))).docs.map(x=>[x.id,x.data()]),
  lessons:async()=>(await getDocs(collection(db,'lessons'))).docs.map(x=>x.data()),
  addLesson:(id,d)=>setDoc(doc(db,'lessons',id),d),
  del:uid=>deleteDoc(doc(db,'users',uid))
@@ -215,18 +219,18 @@ let FB,DB={users:{}},me=null,ADM=[],ready=false,saveT;
 const U=()=>DB.users[me];const S_=()=>U().data;
 function saveDB(){clearTimeout(saveT);const id=me,data=U()?.data;if(!id||!data)return;saveT=setTimeout(()=>{if(me===id)FB.save(id,{data}).catch(e=>console.warn(e))},600)}
 const emptyData=()=>({profile:null,w:{},meals:{},act:{},avatar:{t:'e',v:'🌸'},photos:[]});
-const errFa=e=>({'auth/email-already-in-use':'این نام کاربری قبلاً گرفته شده','auth/invalid-credential':'نام کاربری یا رمز اشتباه است','auth/weak-password':'رمز خیلی ضعیف است','auth/network-request-failed':'اتصال اینترنت مشکل دارد','auth/too-many-requests':'تلاش بیش از حد؛ کمی بعد دوباره امتحان کنید'}[e.code]||('خطا: '+(e.code||e.message)));
-async function loadUser(uid){let d=await FB.get(uid);if(!d)return null;d.role=(await FB.isAdmin(uid))?'admin':'user';DB.users[uid]=d;me=uid;return d}
-async function doRegister(){const u=$('#un').value.trim().toLowerCase(),p=$('#pw').value;
+const errFa=e=>({'auth/email-already-in-use':'این نام کاربری قبلاً گرفته شده','auth/invalid-credential':'نام کاربری یا رمز اشتباه است','registration/profile-permission-denied':'حساب ورود ایجاد یا بازیابی شد، اما ذخیرهٔ درخواست مجاز نیست. مدیر باید قواعد Firestore را بررسی کند؛ سپس با همین نام کاربری و رمز دوباره ثبت‌نام کنید.','auth/operation-not-allowed':'ورود با ایمیل/رمز در Firebase فعال نیست.','functions/not-found':'تابع تغییر رمز نصب نشده یا حساب کاربر پیدا نشد.','functions/unauthenticated':'برای تغییر رمز ابتدا دوباره با حساب مدیر وارد شوید.','functions/permission-denied':'تغییر رمز این حساب مجاز نیست.','auth/weak-password':'رمز خیلی ضعیف است','auth/network-request-failed':'اتصال اینترنت مشکل دارد','auth/too-many-requests':'تلاش بیش از حد؛ کمی بعد دوباره امتحان کنید'}[e.code]||('خطا: '+(e.code||e.message)));
+async function loadUser(uid){const d=await FB.get(uid);if(!d)return null;const isAdmin=await FB.isAdmin(uid);if(curUid!==uid)return null;const account={...d,data:d.data||emptyData(),role:isAdmin?'admin':'user'};DB.users[uid]=account;me=uid;return account;}
+let curUid=null,authEpoch=0,authBusy=false;
+function authNotice(message,mode){authMode=mode;authMessage=message;ready=true;render();}
+async function doRegister(){if(authBusy||!FB)return;const u=$('#un').value.trim().toLowerCase(),p=$('#pw').value,note=$('#nt').value.trim();
 if(!/^[a-z0-9_]{3,20}$/.test(u))return alert('نام کاربری: ۳ تا ۲۰ حرف انگلیسی، عدد یا _');
-if(p.length<6)return alert('رمز عبور حداقل ۶ کاراکتر');if($('#pw2').value!==p)return alert('تکرار رمز یکسان نیست');if(!$('#tc').checked)return alert('لطفاً تیک تایید درخواست عضویت را بزنید');
-if(window.regBusy)return;window.regBusy=true;
-try{const data={username:u,banned:false,status:'pending',note:$('#nt').value.trim().slice(0,80),created:todayISO(),registeredAt:Date.now(),data:emptyData()};const uid=await FB.register(u,p,data);DB.users[uid]={...data,role:'user'};me=uid;authMode='login';ready=true;render();}catch(e){alert(errFa(e));}finally{window.regBusy=false;}}
-let curUid=null;const FBuid=async()=>curUid;
-async function doLogin(){const u=$('#un').value.trim().toLowerCase(),p=$('#pw').value;
-try{await FB.login(u,p)}catch(e){return alert(errFa(e))}}
+if(p.length<6||p.length>128)return alert('رمز باید ۶ تا ۱۲۸ کاراکتر باشد');if($('#pw2').value!==p)return alert('تکرار رمز یکسان نیست');if(!$('#tc').checked)return alert('لطفاً تیک تأیید درخواست عضویت را بزنید');
+authBusy=true;const button=$('#authSubmit');button.disabled=true;button.textContent='در حال ثبت…';
+try{const data={username:u,banned:false,status:'pending',note:note.slice(0,80),created:todayISO(),registeredAt:Date.now(),data:emptyData()};const {uid,existing}=await FB.register(u,p,data);curUid=uid;authMessage='';if(existing){if(!await loadUser(uid))throw new Error('خواندن حساب ممکن نشد.');}else{DB.users[uid]={...data,role:'user'};me=uid;}authMode='login';ready=true;render();}catch(e){await FB.logout().catch(()=>{});curUid=me=null;authNotice(errFa(e),'reg');}finally{authBusy=false;if(button.isConnected)button.disabled=false;}}
+async function doLogin(){if(authBusy||!FB)return;const u=$('#un').value.trim().toLowerCase(),p=$('#pw').value;if(!/^[a-z0-9_]{3,20}$/.test(u)||!p)return alert('نام کاربری و رمز را وارد کنید.');const button=$('#authSubmit');button.disabled=true;try{authMessage='';await FB.login(u,p);}catch(e){alert(errFa(e));}finally{button.disabled=false;}}
 const logout=async()=>{await FB.logout();me=null;DB.users={};render()}
-let authMode='login';
+let authMode='login',authMessage='';
 function authView(){$('#nav').innerHTML='';$('#hav').innerHTML='🌸';$('#today').textContent='خوش آمدید';
 const L=authMode=='login';
 $('#app').innerHTML=`<section class="hero"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="50" cy="26" r="7"/><path d="M50 35C37 38 41 52 45 58C39 70 39 78 37 86L63 86C61 78 61 70 55 58C59 52 63 38 50 35Z"/><path d="M68 40c10-2 14 6 8 12-6-2-9-6-8-12Z" opacity=".7"/></svg>
@@ -237,7 +241,8 @@ $('#app').innerHTML=`<section class="hero"><svg viewBox="0 0 100 100" fill="curr
 <label class="fld"><span>👤</span><input id="un" placeholder="نام کاربری (انگلیسی)" autocapitalize="none" autocomplete="username" dir="ltr"></label>
 <label class="fld"><span>🔒</span><input id="pw" type="password" placeholder="رمز عبور" autocomplete="${L?'current-password':'new-password'}" dir="ltr"><button type="button" class="eye" aria-label="نمایش رمز" onclick="togPw()">👁️</button></label>
 ${L?'':'<label class="fld"><span>🔁</span><input id="pw2" type="password" placeholder="تکرار رمز" autocomplete="new-password" dir="ltr"></label><label class="fld"><span>🪪</span><input id="nt" maxlength="80" placeholder="نام و توضیح کوتاه برای مدیر (اختیاری)"></label><label class="chk"><input type="checkbox" id="tc"> اطلاعات من صحیح است. دسترسی پس از بررسی مدیر و ثبت واریز فعال می‌شود.</label><small>نام کاربری: ۳ تا ۲۰ حرف انگلیسی، عدد یا _ · رمز حداقل ۶ کاراکتر</small>'}
-<button class="cta" onclick="${L?'doLogin()':'doRegister()'}">${L?'ورود به برنامه':'ارسال درخواست ثبت‌نام'}</button>
+<button id="authSubmit" class="cta" onclick="${L?'doLogin()':'doRegister()'}">${L?'ورود به برنامه':'ارسال درخواست ثبت‌نام'}</button>
+${authMessage?`<p role="alert">${foodEsc(authMessage)}</p>`:''}
 <p class="sw">${L?'حساب نداری؟ <a onclick="authMode=\'reg\';render()">ثبت‌نام کن</a>':'قبلاً ثبت‌نام کرده‌ای؟ <a onclick="authMode=\'login\';render()">وارد شو</a>'}</p></div>`;
 $('#app').onkeydown=e=>{if(e.key=='Enter'&&e.target.matches('#un,#pw,#pw2'))(authMode=='login'?doLogin:doRegister)()}}
 function togPw(){document.querySelectorAll('#pw,#pw2').forEach(i=>i.type=i.type=='password'?'text':'password')}
@@ -1382,8 +1387,8 @@ if(!ready){$('#app').innerHTML='<div class="card" style="text-align:center">⏳ 
 if(!me||!DB.users[me])return authView()
 if(U().banned){$('#nav').innerHTML='';$('#app').innerHTML='<div class="card" style="text-align:center"><h3>⛔ حساب شما مسدود شده است</h3><button onclick="logout()">خروج</button></div>';return}
 if(U().role!=='admin'&&U().status!=='approved')return pendingView();
-if(!baseComplete(P()))return onboard();
 if(U().role!=='admin'&&!clubActive(U()))return clubBlocked();
+if(!baseComplete(P()))return onboard();
 if(U().role!=='admin'&&dailyGate())return;
 setAv();admBoot();$('#today').textContent=`${U().data.profile.name||me} · ${jf(todayISO())}`;
 $('#nav').innerHTML=navHTML();
@@ -1532,11 +1537,14 @@ return pendCard()+`<div class="card"><h3>🛡️ مدیریت کاربران (${
 ${us.map(([id,x],idx)=>{const self=id==me;return `<tr><td>${foodEsc(x.username)}${self?' 👑':''}<br><small>${x.created?foodEsc(jf(x.created)):''}</small></td>
 <td>${foodEsc(clubStatus(x))}<br><small>${foodEsc(clubTime(clubEnd(x)))}</small><br><button class="sm g" onclick="paymentForm(${idx})">ثبت واریز</button></td>
 <td>${x.banned?'<span class="tag" style="background:#e11d48">مسدود</span>':x.status=='pending'?'<span class="tag" style="background:#f59e0b">در انتظار</span>':x.status=='rejected'?'<span class="tag" style="background:#6b7280">ردشده</span>':'<span class="tag" style="background:#10b981">فعال</span>'}</td>
-<td><button class="sm g" onclick="userReport(${idx})">گزارش کاربر</button> ${self?'':`<button class="sm ${x.banned?'s':'d'}" onclick="ban('${id}',${!x.banned})">${x.banned?'آزاد':'Ban'}</button> <button class="sm d" onclick="delU('${id}')">حذف</button>`}</td></tr>`}).join('')}</table></div>`}
+<td><button class="sm g" onclick="userReport(${idx})">گزارش کاربر</button> ${self?'':`<button class="sm g" onclick="passwordForm(${idx})">تغییر رمز</button>`} ${self?'':`<button class="sm ${x.banned?'s':'d'}" onclick="ban('${id}',${!x.banned})">${x.banned?'آزاد':'Ban'}</button> <button class="sm d" onclick="delU('${id}')">حذف</button>`}</td></tr>`}).join('')}</table></div>`}
 function paymentForm(idx){const [id,x]=ADM[idx]||[];if(!id||U()?.role!=='admin'||x.status==='rejected')return;const approve=x.status!=='approved',dt=new Date(Date.now()+12600000).toISOString().slice(0,16);
 $('#mod').innerHTML=`<div class="modal"><div><h3>${approve?'تأیید عضویت و ثبت واریز':'ثبت واریز'}: ${foodEsc(x.username)}</h3><form data-uid="${foodEsc(id)}" data-approve="${approve}" onsubmit="savePayment(event,this.dataset.uid,this.dataset.approve==='true')"><label for="clubPaid">تاریخ و ساعت واریز (میلادی، به وقت تهران)</label><input id="clubPaid" type="datetime-local" value="${dt}" required><label for="clubTrack">شمارهٔ پیگیری</label><input id="clubTrack" maxlength="80" required><p>اعتبار از زمان واریز: ۷۲۰ ساعت.</p><button type="submit">${approve?'ثبت واریز و تأیید دسترسی':'ثبت واریز'}</button> <button class="g" type="button" onclick="this.closest('.modal').remove()">بستن</button></form></div></div>`;}
 async function savePayment(e,id,approve){e.preventDefault();const actor=me,tracking=$('#clubTrack').value.trim(),paidAt=Date.parse($('#clubPaid').value+'+03:30'),now=Date.now();if(!id||U()?.role!=='admin'||!tracking||!Number.isFinite(paidAt)||paidAt>now||paidAt+CLUB_HOURS*HOUR_MS<=now)return alert('شمارهٔ پیگیری و زمان واریز معتبر و در محدودهٔ اعتبار اشتراک را وارد کنید.');const button=e.submitter;if(button)button.disabled=true;
-try{if(!await FB.isAdmin(actor)||me!==actor)return;const x=await FB.get(id);if(me!==actor||!x)return;if(x.status==='rejected'||approve!==(x.status!=='approved'))return alert('وضعیت کاربر تغییر کرده است؛ فهرست را بازخوانی کنید.');const clubPayment={paidAt,tracking,recordedBy:actor,recordedAt:now};await FB.save(id,approve?{clubPayment,status:'approved',decidedAt:todayISO()}:{clubPayment});if(me!==actor)return;if(id===me)U().clubPayment=clubPayment;$('#mod').innerHTML='';toast(approve?'واریز ثبت و عضویت تأیید شد.':'واریز ثبت شد.');reloadAdmin();}catch(e){alert(errFa(e));}finally{if(button)button.disabled=false;}}
+try{if(!await FB.isAdmin(actor)||me!==actor)return;const x=await FB.get(id);if(me!==actor||!x)return;if(x.status==='rejected'||approve!==(x.status!=='approved'))return alert('وضعیت کاربر تغییر کرده است؛ فهرست را بازخوانی کنید.');const clubPayment={paidAt,tracking,recordedBy:actor,recordedAt:now};await FB.decide(id,x.status??null,approve?{clubPayment,status:'approved',decidedAt:todayISO()}:{clubPayment});if(me!==actor)return;if(id===me)U().clubPayment=clubPayment;$('#mod').innerHTML='';toast(approve?'واریز ثبت و عضویت تأیید شد.':'واریز ثبت شد.');reloadAdmin();}catch(e){alert(errFa(e));}finally{if(button)button.disabled=false;}}
+function passwordForm(idx){const [uid,x]=ADM[idx]||[];if(!uid||uid===me||U()?.role!=='admin')return;
+$('#mod').innerHTML=`<div class="modal"><div><h3>تغییر رمز: ${foodEsc(x.username)}</h3><p>رمز فعلی قابل مشاهده نیست. رمز جدید را از راه امن به کاربر بدهید.</p><form data-uid="${foodEsc(uid)}" onsubmit="savePassword(event,this)"><label>رمز جدید<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label><label>تکرار رمز جدید<input name="again" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label><button type="submit">تغییر رمز</button> <button type="button" class="g" onclick="document.querySelector('#mod').innerHTML=''">بستن</button></form></div></div>`;}
+async function savePassword(e,form){e.preventDefault();const actor=me,{password,again}=form.elements;if(U()?.role!=='admin'||password.value!==again.value||password.value.length<12||password.value.length>128)return alert('دو رمز یکسان و دارای ۱۲ تا ۱۲۸ کاراکتر باشند.');const b=e.submitter;if(b)b.disabled=true;try{await FB.resetPassword(form.dataset.uid,password.value);if(me===actor){$('#mod').innerHTML='';toast('رمز ورود تغییر کرد.');}}catch(e){alert(errFa(e));}finally{password.value=again.value='';if(b)b.disabled=false;}}
 const reportCSS=`body{font:15px system-ui,sans-serif;margin:24px;color:#182233}table{border-collapse:collapse;width:100%}th,td{border:1px solid #aaa;padding:6px;text-align:right}dl div{display:flex;gap:12px}dt{font-weight:bold}dd{margin:0}.rp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.rp-card,.rp-chart{border:1px solid #aab4c4;border-radius:12px;padding:10px;break-inside:avoid}.rp-chart svg{display:block;width:100%;height:auto}.rp-head{display:flex;align-items:center;gap:14px}.rp-photo{width:76px;height:76px;object-fit:cover;border-radius:50%}tr{break-inside:avoid}thead{display:table-header-group}@media print{body{margin:0}@page{margin:14mm}.rp-grid{grid-template-columns:repeat(2,1fr)}}`;
 function reportDoc(body){return `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>گزارش کاربر</title><style>${reportCSS}</style><body>${body}</body></html>`;}
 function reportPlot(title,values){const v=values.filter(([d,n])=>typeof n==='number'&&Number.isFinite(n));if(!v.length)return '';const lo=Math.min(...v.map(x=>x[1])),hi=Math.max(...v.map(x=>x[1])),span=hi-lo||1,pts=v.map((x,i)=>[v.length===1?160:20+280*i/(v.length-1),hi===lo?58:94-72*(x[1]-lo)/span]);return `<div class="rp-chart"><b>${title}</b><svg viewBox="0 0 320 108" role="img" aria-label="${title}"><path d="M20 94H300M20 58H300M20 22H300" stroke="#aab4c4" fill="none"/><polyline points="${pts.map(p=>p.join(',')).join(' ')}" stroke="#8b36a2" stroke-width="3" fill="none"/>${pts.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.5" fill="#8b36a2"/>`).join('')}</svg><small>${foodEsc(jf(v[0][0]))} تا ${foodEsc(jf(v.at(-1)[0]))} · بازهٔ مقادیر ${R2(lo)} تا ${R2(hi)}</small></div>`;}
@@ -1568,9 +1576,8 @@ for(const b of panel.querySelectorAll('[data-report]'))b.onclick=async()=>{if(!a
 
 async function ban(id,v){await FB.save(id,{banned:v});window.admLoaded=0;render()}
 async function delU(id){if(confirm('حذف اطلاعات این کاربر؟')){await FB.del(id);window.admLoaded=0;render()}}
-(async()=>{render();FB=await FBready;FB.onAuth(async u=>{const next=u&&u.uid;if(curUid!==next){$('#mod').innerHTML='';ADM=[];window.admLoaded=0;tab='home';}curUid=next;if(window.regBusy)return;
- if(u){const d=await loadUser(u.uid).catch(()=>null);if(!d){await FB.logout();me=null}}else{me=null}
- ready=true;render()})})();
+(async()=>{render();FB=await FBready;FB.onAuth(async u=>{const next=u?.uid||null,epoch=++authEpoch;if(curUid!==next){$('#mod').innerHTML='';ADM=[];window.admLoaded=0;tab='home';}curUid=next;if(authBusy)return;me=null;
+try{if(next&&!await loadUser(next)&&epoch===authEpoch){authMessage='درخواست عضویت این حساب کامل نشده است. با همان نام کاربری و رمز در بخش ثبت‌نام دوباره تلاش کنید.';authMode='reg';await FB.logout();}}catch(e){if(epoch!==authEpoch)return;authMessage=errFa(e);await FB.logout().catch(()=>{});}if(epoch===authEpoch){ready=true;render();}});})();
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
 </script><script>
 /* ===== لایه ارتقای تعاملی اندام نو ===== */
@@ -1667,7 +1674,7 @@ function pendCard(){const l=pend();if(!l.length)return'';
 return `<div class="card" style="border:2px solid #f59e0b"><h3>📩 درخواست‌های ثبت‌نام (${FA(l.length)})</h3><small>برای فعال‌سازی، اطلاعات واریز را ثبت و درخواست را تأیید کنید.</small>
 ${l.map(([id,x])=>{const idx=ADM.findIndex(([uid])=>uid===id);return `<div class="msg" style="--c:#f59e0b"><b dir="ltr">${foodEsc(x.username)}</b> <small>· ${foodEsc(x.registeredAt?clubTime(x.registeredAt):x.created?jf(x.created):'')}</small><br><small>شناسه: ${foodEsc(id)}</small>${x.note?'<br><small>'+foodEsc(x.note)+'</small>':''}
 <div class="row" style="margin-top:6px"><button class="s sm" onclick="paymentForm(${idx})">ثبت واریز و تأیید</button><button class="d sm" onclick="rejectU(${idx})">رد</button></div></div>`;}).join('')}</div>`;}
-async function rejectU(idx){const actor=me,id=ADM[idx]?.[0];if(!id||U()?.role!=='admin'||!confirm('این درخواست رد شود؟'))return;try{if(!await FB.isAdmin(actor)||me!==actor)return;await FB.save(id,{status:'rejected',decidedAt:todayISO()});if(me===actor)reloadAdmin();}catch(e){alert(errFa(e));}}
+async function rejectU(idx){const actor=me,id=ADM[idx]?.[0];if(!id||U()?.role!=='admin'||!confirm('این درخواست رد شود؟'))return;try{if(!await FB.isAdmin(actor)||me!==actor)return;const x=await FB.get(id);if(me!==actor||!x||['approved','rejected'].includes(x.status))return;await FB.decide(id,x.status??null,{status:'rejected',decidedAt:todayISO()});if(me===actor)reloadAdmin();}catch(e){alert(errFa(e));}}
 async function reloadAdmin(show=true){const actor=me;if(U()?.role!=='admin')return;window.admLoaded=1;try{const list=await FB.list();if(me!==actor||U()?.role!=='admin')return;ADM=list;render();}catch(e){if(show&&me===actor)alert('بازخوانی کاربران ممکن نشد: '+errFa(e));}}
 function admBoot(){if(U()?.role==='admin'&&!window.admLoaded)reloadAdmin(false);}
 Object.assign(window,{pendingView,recheck,pendCard,rejectU,admBoot,pendN,reloadAdmin});
