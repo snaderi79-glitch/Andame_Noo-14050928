@@ -1,3 +1,7 @@
-const C='andamno-v1';
-self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['./','./index.html','./icon.svg','./manifest.json'])));self.skipWaiting()});
-self.addEventListener('fetch',e=>{e.respondWith(fetch(e.request).then(r=>{const k=r.clone();caches.open(C).then(c=>c.put(e.request,k));return r}).catch(()=>caches.match(e.request)))});
+const CACHE='andamno-shell-v7';
+const SHELL=['index.html','manifest.json','icon.svg','icon-192.png','icon-512.png'];
+self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(SHELL.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})));await self.skipWaiting();})()));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith('andamno-')&&key!==CACHE)await caches.delete(key);await self.clients.claim();})()));
+self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url),scope=new URL(self.registration.scope);if(r.method!=='GET'||u.origin!==scope.origin||!u.pathname.startsWith(scope.pathname))return;
+const path=u.pathname.slice(scope.pathname.length);if(!SHELL.includes(path)&&path!=='')return;
+e.respondWith((async()=>{const c=await caches.open(CACHE),key=new URL(path||'index.html',scope);try{const x=await fetch(r,{cache:'no-cache'});if(x.ok)try{await c.put(key,x.clone());}catch{}return x;}catch{return (await c.match(key))||Response.error();}})());});

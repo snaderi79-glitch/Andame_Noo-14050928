@@ -1410,8 +1410,8 @@ if(hour>=17&&!(a.breathPM>0))return {day,key:'breathPM',label:'باشگاه تن
 if(now-Math.max(waterStart[local],Number(data.waterGateAt)||0)>=HOUR_MS)return {day,key:'water',label:'یادآور ساعتی آب',unit:'لیوان ۲۰۰ سی‌سی'};return null;}
 const waterStart={};
 function dailyGate(){const g=gateState();if(!g)return false;const desc=g.key==='water'?'فقط مقدار آبی را که نوشیده‌اید ثبت کنید؛ اگر محدودیت مصرف مایعات دارید، یادآور را به تعویق بیندازید.':g.key==='weight'?'وزن اندازه‌گیری‌شدهٔ امروز را ثبت کنید.':'مدت تمرین انجام‌شده را ثبت کنید؛ تمرین را به زور انجام ندهید.';
-$('#mod').innerHTML='';$('#nav').innerHTML='';$('#app').innerHTML=`<div class="card"><h3>${g.label}</h3><p>${desc}</p><form id="dailyGateForm" onsubmit="event.preventDefault();saveGate(false)"><label for="gateAmount">مقدار (${g.unit})</label><input id="gateAmount" type="number" min="0.001" step="any" required value="${g.key==='weight'?Number(S_().w[g.day])||'':''}"><button>ثبت و ادامه</button>${g.key==='water'?` <button class="g" type="button" onclick="saveGate(true)">تعویق به‌دلیل محدودیت پزشکی</button>`:''} <button class="g" type="button" onclick="logout()">خروج</button></form></div>`;return true;}
-async function saveGate(skip){const g=gateState(),actor=me;if(!g||skip&&g.key!=='water')return;const n=Number($('#gateAmount').value);if(!skip&&(!Number.isFinite(n)||n<=0))return;const d=S_(),a=d.act[g.day]??={};if(g.key==='weight'){d.w[g.day]=n;d.weighGateDay=g.day;}else if(g.key==='water'){if(!skip)a.water=(Number(a.water)||0)+n;d.waterGateAt=Date.now();}else{a[g.key]=n;a.breath=(Number(a.breath)||0)+n;}saveDB();if(me===actor)render();}
+$('#mod').innerHTML='';$('#nav').innerHTML='';$('#app').innerHTML=`<div class="card"><h3>${g.label}</h3><p>${desc}</p><form id="dailyGateForm" onsubmit="event.preventDefault();saveGate(false)"><label for="gateAmount">مقدار (${g.unit})</label><input id="gateAmount" type="number" min="${g.key==='weight'?0.001:1}" step="${g.key==='weight'?'any':1}" required value="${g.key==='weight'?Number(S_().w[g.day])||'':''}"><button>ثبت و ادامه</button>${g.key==='water'?` <button class="g" type="button" onclick="saveGate(true)">تعویق به‌دلیل محدودیت پزشکی</button>`:''} <button class="g" type="button" onclick="logout()">خروج</button></form></div>`;return true;}
+async function saveGate(skip){const g=gateState(),actor=me;if(!g||skip&&g.key!=='water')return;const n=Number($('#gateAmount').value);if(!skip&&(!Number.isFinite(n)||n<=0||(g.key!=='weight'&&!Number.isSafeInteger(n))))return alert(g.key==='weight'?'وزن معتبر وارد کنید.':'مقدار را به‌صورت عدد صحیح وارد کنید.');const d=S_(),a=d.act[g.day]??={};if(g.key==='weight'){d.w[g.day]=n;d.weighGateDay=g.day;}else if(g.key==='water'){if(!skip)a.water=wholeActivity(a.water)+n;d.waterGateAt=Date.now();}else{a[g.key]=n;a.breath=wholeActivity(a.breath)+n;}saveDB();if(me===actor)render();}
 function baseComplete(p){return !!(String(p?.name??'').trim()&&['f','m'].includes(p.sex)&&[p.age,p.h,p.w0,p.af,p.bmiT].every(n=>Number.isFinite(Number(n))&&Number(n)>0)&&/^\d{4}-\d{2}-\d{2}$/.test(p.start));}
 function onboard(){$('#nav').innerHTML='';$('#today').textContent='تکمیل مشخصات';
 $('#app').innerHTML=`<div class="card"><h3>🎯 شروع مسیر</h3>
@@ -1494,16 +1494,17 @@ function custom(i){const n=prompt('نام غذا');const k=+prompt('کالری �
 function chN(i,j,d){const f=S_().meals[selDate][i][j];f.n=Math.max(.5,f.n+d);saveDB();render()}
 function delF(i,j){S_().meals[selDate][i].splice(j,1);saveDB();render()}
 function dailyGoals(d){const weights=S_().w||{},last=Object.keys(weights).sort().reverse().find(day=>day<=d&&Number(weights[day])>0);const kg=Number(last?weights[last]:P()?.w0)||0;const water=Math.ceil(kg/10);return {breath:Math.ceil(kg),water,cc:water*200};}
-function act(){const a=S_().act[selDate]||{},g=dailyGoals(selDate),done=g.breath>0&&(a.breath||0)>=g.breath;
+const wholeActivity=n=>Math.max(0,Math.round(Number(n)||0));
+function act(){const a=S_().act[selDate]||{},g=dailyGoals(selDate);
 return `<div class="card"><h3>🌬️ تنفس روزانه</h3>${datePicker('ad',selDate)}<button class="g" onclick="selDate=getDate('ad');render()">نمایش این روز</button><b>${jf(selDate)}</b>
-<form onsubmit="event.preventDefault();saveA()"><label for="br">مدت تمرین تنفس (دقیقه)</label><input id="br" type="number" min="0" step="any" value="${Number(a.breath)||''}">
-<div class="stat c6">${done?'✅ هدف تنفس این روز تکمیل شد':'هدف تنفس این روز هنوز تکمیل نشده'}<b>${R2(a.breath||0)} / ${R2(g.breath)} دقیقه</b><small>هدف برنامه: یک دقیقه به‌ازای هر کیلوگرم وزن. این فرمول توصیهٔ پزشکی نیست؛ تمرین را آرام انجام دهید و نفس را به زور حبس نکنید.</small></div>
-<label for="wa">💧 آب مصرفی (هر لیوان ۲۰۰ سی‌سی)</label><input id="wa" type="number" min="0" step="any" value="${Number(a.water)||''}">
-<div class="stat c5">هدف آب روزانه<b>${R2(a.water||0)} / ${R2(g.water)} لیوان</b><small>هدف: ${R2(g.cc)} سی‌سی · اگر محدودیت پزشکی مصرف مایعات دارید، مطابق توصیهٔ پزشک عمل کنید.</small></div>
+<form onsubmit="event.preventDefault();saveA()"><label for="br">مدت تمرین تنفس (دقیقه)</label><input id="br" type="number" min="0" step="1" inputmode="numeric" value="${wholeActivity(a.breath)||''}">
+<div class="stat c6"><b>${FA(wholeActivity(a.breath))} دقیقه تنفس از ${FA(g.breath)} دقیقه انجام شده.</b><small>یک دقیقه به‌ازای هر کیلوگرم وزن؛ تمرین را آرام انجام دهید و نفس را به زور حبس نکنید.</small></div>
+<label for="wa">💧 آب مصرفی (هر لیوان ۲۰۰ سی‌سی)</label><input id="wa" type="number" min="0" step="1" inputmode="numeric" value="${wholeActivity(a.water)||''}">
+<div class="stat c5">هدف آب روزانه<b>${FA(wholeActivity(a.water))} از ${FA(g.water)} لیوان</b><small>هدف: ${R2(g.cc)} سی‌سی · اگر محدودیت پزشکی مصرف مایعات دارید، مطابق توصیهٔ پزشک عمل کنید.</small></div>
 <label for="st">👣 تعداد قدم</label><input id="st" type="number" min="0" value="${Number(a.steps)||''}">
 <label for="sl">😴 ساعت خواب</label><input id="sl" type="number" min="0" max="24" step="any" value="${Number(a.sleep)||''}">
 <button class="s" type="submit">ذخیره</button></form></div>`}
-function saveA(){const read=id=>Number($('#'+id).value),a={steps:read('st'),breath:read('br'),sleep:read('sl'),water:read('wa')};if(Object.values(a).some(n=>!Number.isFinite(n)||n<0)||a.sleep>24)return;S_().act[selDate]={...S_().act[selDate],...a};saveDB();render()}
+function saveA(){const read=id=>Number($('#'+id).value),a={steps:read('st'),breath:read('br'),sleep:read('sl'),water:read('wa')};if(!Number.isSafeInteger(a.breath)||!Number.isSafeInteger(a.water))return alert('آب و تنفس را به‌صورت عدد صحیح وارد کنید.');if(Object.values(a).some(n=>!Number.isFinite(n)||n<0)||a.sleep>24)return;S_().act[selDate]={...S_().act[selDate],...a};saveDB();render()}
 function cmp(){const t=todayISO(),n=dn(t),days=[...Array(7)].map((_,i)=>fromDn(n-i)),A=S_().act;
 const avg=f=>{const v=days.slice(1).map(f).filter(x=>x>0);return v.length?v.reduce((a,b)=>a+b)/v.length:0};
 const rows=[['🔥 کالری مصرفی',d=>mealCal(d),'#f59e0b'],['🏃‍♀️ کالری سوخته',burn,'#10b981'],['👣 قدم',d=>(A[d]||{}).steps||0,'#60a5fa'],['😴 خواب',d=>(A[d]||{}).sleep||0,'#a855f7'],['💧 آب',d=>(A[d]||{}).water||0,'#22d3ee']];
@@ -1708,10 +1709,9 @@ return main.map(a).join('')+`<a class="${cur?'on':''}" style="--c:#a855f7" oncli
 function moreMenu(){const more=tabs().filter(t=>!MAIN.includes(t[0])),n=pn();
 $('#mod').innerHTML=`<div class="modal" onclick="if(event.target==this)closeMore()"><div><h3>همه بخش‌ها</h3><div class="mg">${more.map(t=>`<button class="mi ${tab==t[0]?'on':''}" style="--c:${t[3]}" onclick="tab='${t[0]}';closeMore();render()"><span>${t[1]}</span>${t[2].replace(/ \(.*/,'')}${t[0]=='admin'&&n?`<b class="dot">${FA(n)}</b>`:''}</button>`).join('')}</div><button class="g" onclick="closeMore()">بستن</button></div></div>`}
 const closeMore=()=>{$('#mod').innerHTML=''};
-function idCard(){const ad=U().role=='admin';
-return `<div class="card"><h3>🪪 حساب من</h3><div>نقش: <b>${ad?'🛡️ مدیر':'کاربر'}</b></div><div>شناسه (UID): <code dir="ltr" style="word-break:break-all">${me}</code></div>
-<button class="g sm" style="margin-top:6px" onclick="navigator.clipboard&&navigator.clipboard.writeText(me).then(()=>toast('کپی شد ✅'))">📋 کپی شناسه</button>
-${ad?'':'<small>اگر مدیر برنامه هستید: Firebase Console ← Firestore ← کالکشن admins ← Document ID را همین شناسه بگذارید؛ سپس خروج و ورود دوباره.</small>'}</div>`}
+function idCard(){if(U()?.role!=='admin')return '';
+return `<div class="card"><h3>🪪 حساب من</h3><div>نقش: <b>🛡️ مدیر</b></div><div>شناسه (UID): <code dir="ltr" style="word-break:break-all">${foodEsc(me)}</code></div>
+<button class="g sm" style="margin-top:6px" onclick="navigator.clipboard&&navigator.clipboard.writeText(me).then(()=>toast('کپی شد ✅'))">📋 کپی شناسه</button></div>`}
 Object.assign(window,{navHTML,moreMenu,closeMore,idCard});
 })();
 </script></body></html>
