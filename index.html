@@ -165,6 +165,8 @@ window.FBres({
  isAdmin:async uid=>{try{return (await getDoc(doc(db,'admins',uid))).exists()}catch(e){return false}},
  save:(uid,d)=>updateDoc(doc(db,'users',uid),d),
  list:async()=>(await getDocs(collection(db,'users'))).docs.map(x=>[x.id,x.data()]),
+ lessons:async()=>(await getDocs(collection(db,'lessons'))).docs.map(x=>x.data()),
+ addLesson:(id,d)=>setDoc(doc(db,'lessons',id),d),
  del:uid=>deleteDoc(doc(db,'users',uid))
 });
 </script>
@@ -198,22 +200,27 @@ let h=`<div class="row" id="${id}"><select>`;for(let i=1;i<=31;i++)h+=`<option $
 h+=`</select><select>`;MONTHS.forEach((n,i)=>h+=`<option ${i+1==jm?'selected':''} value=${i+1}>${n}</option>`);
 h+=`</select><select>`;for(let y=cy-5;y<=cy+1;y++)h+=`<option ${y==jy?'selected':''} value=${y}>${FA(y)}</option>`;return h+`</select></div>`}
 const getDate=id=>{const s=document.querySelectorAll(`#${id} select`);const[a,b,c]=j2g(+s[2].value,+s[1].value,+s[0].value);return iso(a,b,c)};
-/* ===== پیکربندی پولی‌سازی (آینده) ===== */
-const BILLING={enabled:false,currency:'تومان',plans:[
- {id:'free',name:'رایگان',price:0,features:['ثبت وزن و غذا','نمودار','نقشه راه گام']},
- {id:'pro',name:'ویژه (به‌زودی)',price:0,features:['گزارش PDF','مشاوره و رژیم اختصاصی','پشتیبان‌گیری ابری','نمودار پیشرفته']}]};
-const canUse=(feat)=>!BILLING.enabled||U().plan!=='free'; // در آینده برای قفل کردن امکانات استفاده می‌شود
+/* ===== اشتراک کلوب ===== */
+const CLUB_HOURS=720, HOUR_MS=3600000;
+const clubEnd=u=>typeof u?.clubPayment?.paidAt==='number'&&Number.isFinite(u.clubPayment.paidAt)?u.clubPayment.paidAt+CLUB_HOURS*HOUR_MS:0;
+const clubActive=(u,now=Date.now())=>clubEnd(u)>now&&u.clubPayment.paidAt<=now&&u.status==='approved';
+const tehranFmt=new Intl.DateTimeFormat('fa-IR',{timeZone:'Asia/Tehran',dateStyle:'medium',timeStyle:'short'});
+const clubTime=t=>t?tehranFmt.format(new Date(t)):'—';
+const clubInfo='اشتراک فعلاً فقط برای اعضای کلوب «اندام نو» است. هزینه‌های دریافتی از کاربران صرف بهبود نرم‌افزار و زیرساخت‌های آن می‌شود.';
+function clubStatus(u,now=Date.now()){const end=clubEnd(u);return !end?'بدون واریز ثبت‌شده':end<=now?'منقضی — نیاز به تمدید':u.clubPayment.paidAt>now?'زمان واریز هنوز نرسیده':end-now<=72*HOUR_MS?'هشدار: کمتر از ۷۲ ساعت تا پایان':'فعال';}
+function clubBlocked(){ $('#nav').innerHTML='';$('#app').innerHTML=`<div class="card"><h3>اشتراک کلوب اندام نو</h3><p>${clubInfo}</p><p>${foodEsc(clubStatus(U()))} · پایان: ${foodEsc(clubTime(clubEnd(U())))}</p><button id="clubRefresh" onclick="refreshClub()">بررسی دوبارهٔ اشتراک</button> <button class="g" onclick="logout()">خروج</button></div>`;}
+async function refreshClub(){const id=me;try{const x=await FB.get(id);if(me!==id||!x)return;for(const k of ['clubPayment','status','banned'])U()[k]=x[k];render();}catch(e){alert(errFa(e));}}
 /* ===== ذخیره‌سازی و کاربران (Firebase) ===== */
 let FB,DB={users:{}},me=null,ADM=[],ready=false,saveT;
 const U=()=>DB.users[me];const S_=()=>U().data;
-function saveDB(){clearTimeout(saveT);saveT=setTimeout(()=>{const u=U();if(!u)return;FB.save(me,{data:u.data}).catch(e=>console.warn(e))},600)}
+function saveDB(){clearTimeout(saveT);const id=me,data=U()?.data;if(!id||!data)return;saveT=setTimeout(()=>{if(me===id)FB.save(id,{data}).catch(e=>console.warn(e))},600)}
 const emptyData=()=>({profile:null,w:{},meals:{},act:{},avatar:{t:'e',v:'🌸'},photos:[]});
 const errFa=e=>({'auth/email-already-in-use':'این نام کاربری قبلاً گرفته شده','auth/invalid-credential':'نام کاربری یا رمز اشتباه است','auth/weak-password':'رمز خیلی ضعیف است','auth/network-request-failed':'اتصال اینترنت مشکل دارد','auth/too-many-requests':'تلاش بیش از حد؛ کمی بعد دوباره امتحان کنید'}[e.code]||('خطا: '+(e.code||e.message)));
 async function loadUser(uid){let d=await FB.get(uid);if(!d)return null;d.role=(await FB.isAdmin(uid))?'admin':'user';DB.users[uid]=d;me=uid;return d}
 async function doRegister(){const u=$('#un').value.trim().toLowerCase(),p=$('#pw').value;
 if(!/^[a-z0-9_]{3,20}$/.test(u))return alert('نام کاربری: ۳ تا ۲۰ حرف انگلیسی، عدد یا _');
 if(p.length<6)return alert('رمز عبور حداقل ۶ کاراکتر');if($('#pw2').value!==p)return alert('تکرار رمز یکسان نیست');if(!$('#tc').checked)return alert('لطفاً تیک تایید درخواست عضویت را بزنید');
-try{window.regBusy=true;await FB.register(u,p,{username:u,banned:false,plan:'free',status:'pending',note:($('#nt')?$('#nt').value.trim().slice(0,80):''),created:todayISO(),data:emptyData()});window.regBusy=false;await loadUser((await FBuid()));render()}catch(e){window.regBusy=false;alert(errFa(e))}}
+try{window.regBusy=true;await FB.register(u,p,{username:u,banned:false,status:'pending',note:($('#nt')?$('#nt').value.trim().slice(0,80):''),created:todayISO(),data:emptyData()});window.regBusy=false;await loadUser((await FBuid()));render()}catch(e){window.regBusy=false;alert(errFa(e))}}
 let curUid=null;const FBuid=async()=>curUid;
 async function doLogin(){const u=$('#un').value.trim().toLowerCase(),p=$('#pw').value;
 try{await FB.login(u,p)}catch(e){return alert(errFa(e))}}
@@ -1366,7 +1373,7 @@ steps.forEach(n=>{h+=`<div class="cell ${n>cs?'off':''} ${n==cs?'now':''}" style
 return h+`<div class="r" style="margin-top:6px"><div class="cell" style="background:#111;padding:10px;font-size:15px">🚩 شروع — ${R2(p.w0)} کیلوگرم</div></div></div>`}
 /* ===== صفحات ===== */
 let tab='home',cm='d',selDate=todayISO();
-function tabs(){const t=[['home','🏠','خانه','#d946a8'],['weight','⚖️','وزن','#8b5cf6'],['chart','📈','نمودار','#10b981'],['road','🗺️','گام‌ها','#f59e0b'],['food','🍽️','غذا','#fb7185'],['act','🌬️','تنفس روزانه','#ec4899'],['cmp','📊','مقایسه','#06b6d4'],['chal','🏆','چالش','#16a34a'],['learn','📚','آموزش','#3b82f6'],['prof','👤','پروفایل','#a855f7']];
+function tabs(){const t=[['home','🏠','خانه','#d946a8'],['weight','⚖️','وزن','#8b5cf6'],['chart','📈','نمودار','#10b981'],['road','🗺️','گام‌ها','#f59e0b'],['food','🍽️','غذا','#fb7185'],['act','🌬️','فعالیت روزانه','#ec4899'],['cmp','📊','مقایسه','#06b6d4'],['chal','🏆','چالش','#16a34a'],['learn','📚','آموزش','#3b82f6'],['prof','👤','پروفایل','#a855f7']];
 if(U().role=='admin')t.push(['admin','🛡️','مدیریت'+pendN(),'#4a2040']);return t}
 function setAv(){const a=S_().avatar;$('#hav').innerHTML=a.t=='i'?`<img src="${a.v}">`:a.v}
 function render(){
@@ -1374,23 +1381,35 @@ if(!ready){$('#app').innerHTML='<div class="card" style="text-align:center">⏳ 
 if(!me||!DB.users[me])return authView()
 if(U().banned){$('#nav').innerHTML='';$('#app').innerHTML='<div class="card" style="text-align:center"><h3>⛔ حساب شما مسدود شده است</h3><button onclick="logout()">خروج</button></div>';return}
 if(U().status&&U().status!='approved'&&U().role!='admin')return pendingView();
-if(!P())return onboard();
+if(!baseComplete(P()))return onboard();
+if(U().role!=='admin'&&!clubActive(U()))return clubBlocked();
+if(U().role!=='admin'&&dailyGate())return;
 setAv();admBoot();$('#today').textContent=`${U().data.profile.name||me} · ${jf(todayISO())}`;
 $('#nav').innerHTML=navHTML();
 $('#app').innerHTML=({home,weight,chart:chartTab,road:roadmap,food,act,cmp,chal,learn,prof,admin})[tab]();window.scrollTo(0,0)}
 function targetPreview(){const h=+$('#ht').value;if(!h)return;$('#tp').innerHTML=`BMI ۲۲٫۵ → <b>${R1(bmiW(h,22.5))}</b> کیلو &nbsp;|&nbsp; BMI ۲۴٫۵ → <b>${R1(bmiW(h,24.5))}</b> کیلو`}
+const gateClock=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function gateState(now=Date.now()){const t=Object.fromEntries(gateClock.formatToParts(now).map(x=>[x.type,x.value])),day=`${t.year}-${t.month}-${t.day}`,hour=Number(t.hour),data=S_(),a=data.act[day]||{},local='water-start:'+me;if(!waterStart[local])waterStart[local]=now;
+if(hour>=8&&!(a.breathAM>0))return {day,key:'breathAM',label:'باشگاه تنفس ۰۸:۰۰',unit:'دقیقه'};
+if(hour>=9&&!(Number(data.w[day])>0&&data.weighGateDay===day))return {day,key:'weight',label:'وزن‌کشی ۰۹:۰۰',unit:'کیلوگرم'};
+if(hour>=17&&!(a.breathPM>0))return {day,key:'breathPM',label:'باشگاه تنفس ۱۷:۰۰',unit:'دقیقه'};
+if(now-Math.max(waterStart[local],Number(data.waterGateAt)||0)>=HOUR_MS)return {day,key:'water',label:'یادآور ساعتی آب',unit:'لیوان ۲۰۰ سی‌سی'};return null;}
+const waterStart={};
+function dailyGate(){const g=gateState();if(!g)return false;const desc=g.key==='water'?'فقط مقدار آبی را که نوشیده‌اید ثبت کنید؛ اگر محدودیت مصرف مایعات دارید، یادآور را به تعویق بیندازید.':g.key==='weight'?'وزن اندازه‌گیری‌شدهٔ امروز را ثبت کنید.':'مدت تمرین انجام‌شده را ثبت کنید؛ تمرین را به زور انجام ندهید.';
+$('#mod').innerHTML='';$('#nav').innerHTML='';$('#app').innerHTML=`<div class="card"><h3>${g.label}</h3><p>${desc}</p><form id="dailyGateForm" onsubmit="event.preventDefault();saveGate(false)"><label for="gateAmount">مقدار (${g.unit})</label><input id="gateAmount" type="number" min="0.001" step="any" required value="${g.key==='weight'?Number(S_().w[g.day])||'':''}"><button>ثبت و ادامه</button>${g.key==='water'?` <button class="g" type="button" onclick="saveGate(true)">تعویق به‌دلیل محدودیت پزشکی</button>`:''} <button class="g" type="button" onclick="logout()">خروج</button></form></div>`;return true;}
+async function saveGate(skip){const g=gateState(),actor=me;if(!g||skip&&g.key!=='water')return;const n=Number($('#gateAmount').value);if(!skip&&(!Number.isFinite(n)||n<=0))return;const d=S_(),a=d.act[g.day]??={};if(g.key==='weight'){d.w[g.day]=n;d.weighGateDay=g.day;}else if(g.key==='water'){if(!skip)a.water=(Number(a.water)||0)+n;d.waterGateAt=Date.now();}else{a[g.key]=n;a.breath=(Number(a.breath)||0)+n;}saveDB();if(me===actor)render();}
+function baseComplete(p){return !!(String(p?.name??'').trim()&&['f','m'].includes(p.sex)&&[p.age,p.h,p.w0,p.af,p.bmiT].every(n=>Number.isFinite(Number(n))&&Number(n)>0)&&/^\d{4}-\d{2}-\d{2}$/.test(p.start));}
 function onboard(){$('#nav').innerHTML='';$('#today').textContent='تکمیل مشخصات';
 $('#app').innerHTML=`<div class="card"><h3>🎯 شروع مسیر</h3>
-نام<input id="nm"><div class="row"><div>جنسیت<select id="sx"><option value="f">زن</option><option value="m">مرد</option></select></div><div>سن<input id="ag" type="number" value="30"></div></div>
-<div class="row"><div>قد (سانتی‌متر)<input id="ht" type="number" value="165" oninput="targetPreview()"></div><div>وزن اولیه (کیلو)<input id="w0" type="number" step="0.1" value="80"></div></div>
-تاریخ شروع${datePicker('sd',todayISO())}
+نام<input id="nm" value="${foodEsc(P()?.name??'')}"><div class="row"><div>جنسیت<select id="sx"><option value="">انتخاب کنید</option><option value="f">زن</option><option value="m">مرد</option></select></div><div>سن<input id="ag" type="number" min="1" value="${Number(P()?.age)||''}"></div></div>
+<div class="row"><div>قد (سانتی‌متر)<input id="ht" type="number" min="1" value="${Number(P()?.h)||''}" oninput="targetPreview()"></div><div>وزن اولیه (کیلو)<input id="w0" type="number" min="0.1" step="0.1" value="${Number(P()?.w0)||''}"></div></div>
+تاریخ شروع${datePicker('sd',P()?.start||todayISO())}
 سطح فعالیت<select id="af">${Object.entries(AF).map(([k,v])=>`<option value=${k}>${v}</option>`).join('')}</select>
 هدف وزن<select id="bt"><option value="22.5">BMI ۲۲٫۵ (ایده‌آل)</option><option value="24.5">BMI ۲۴٫۵ (نرمال بالا)</option></select>
 <div class="msg" id="tp"></div>
 یا وزن هدف دلخواه (اختیاری)<input id="tg" type="number" step="0.1">
-<button onclick="start()">شروع 🚀</button></div>`;targetPreview()}
-function start(){const w0=+$('#w0').value,h=+$('#ht').value,a=+$('#ag').value;if(!w0||!h||!a)return alert('مقادیر را کامل وارد کنید');
-const sd=getDate('sd');S_().profile={name:$('#nm').value,sex:$('#sx').value,age:a,h,w0,start:sd,af:+$('#af').value,bmiT:+$('#bt').value,target:+$('#tg').value||0};S_().w[sd]=w0;saveDB();render()}
+<button onclick="start()">شروع 🚀</button> <button class="g" onclick="logout()">خروج</button></div>`;targetPreview()}
+function start(){const n=id=>Number($('#'+id).value),sd=getDate('sd'),p={name:$('#nm').value.trim(),sex:$('#sx').value,age:n('ag'),h:n('ht'),w0:n('w0'),start:sd,af:n('af'),bmiT:n('bt'),target:n('tg')||0};if(!baseComplete(p)||p.target<0)return alert('اطلاعات پایه را کامل و معتبر وارد کنید.');S_().profile=p;S_().w[sd]??=p.w0;saveDB();render();}
 function home(){return lvCard()+home0()}function home0(){const p=P(),w=curW(),t=targetW(),lost=p.w0-w,total=p.w0-t,rem=w-t;const pr=total>0?Math.max(0,Math.min(100,lost/total*100)):100;
 const day=dn(todayISO())-dn(p.start)+1,b=bmi(w);const bc=b<18.5?['لاغر','#60a5fa']:b<25?['نرمال','#10b981']:b<30?['اضافه‌وزن','#f59e0b']:['چاقی','#e11d48'];
 return `<div class="card"><h3>سلام ${p.name||''} 💕</h3><small>شروع: ${jf(p.start)} — روز ${FA(day)}</small>
@@ -1460,7 +1479,7 @@ const m=data.meals[selDate]??={};(m[i]??=[]).push({name:f[1],k:v.total,e:FOOD_GR
 function custom(i){const n=prompt('نام غذا');const k=+prompt('کالری هر واحد');if(!k)return;const m=S_().meals[selDate]=S_().meals[selDate]||{};(m[i]=m[i]||[]).push({name:n||'غذا',k,e:'🍽️',n:1});saveDB();$('#mod').innerHTML='';render()}
 function chN(i,j,d){const f=S_().meals[selDate][i][j];f.n=Math.max(.5,f.n+d);saveDB();render()}
 function delF(i,j){S_().meals[selDate][i].splice(j,1);saveDB();render()}
-function dailyGoals(d){const weights=S_().w||{},last=Object.keys(weights).sort().reverse().find(day=>day<=d&&Number(weights[day])>0);const kg=Number(last?weights[last]:P()?.w0)||0;return {breath:kg,water:kg/10,cc:kg*20};}
+function dailyGoals(d){const weights=S_().w||{},last=Object.keys(weights).sort().reverse().find(day=>day<=d&&Number(weights[day])>0);const kg=Number(last?weights[last]:P()?.w0)||0;const water=Math.ceil(kg/10);return {breath:Math.ceil(kg),water,cc:water*200};}
 function act(){const a=S_().act[selDate]||{},g=dailyGoals(selDate),done=g.breath>0&&(a.breath||0)>=g.breath;
 return `<div class="card"><h3>🌬️ تنفس روزانه</h3>${datePicker('ad',selDate)}<button class="g" onclick="selDate=getDate('ad');render()">نمایش این روز</button><b>${jf(selDate)}</b>
 <form onsubmit="event.preventDefault();saveA()"><label for="br">مدت تمرین تنفس (دقیقه)</label><input id="br" type="number" min="0" step="any" value="${Number(a.breath)||''}">
@@ -1481,9 +1500,9 @@ rows.map(r=>`<div class="card"><h3>${r[0]} — ۷ روز اخیر</h3>${bars(day
 `<div class="card"><h3>تراز کالری امروز</h3><div class="msg" style="--c:${net<0?'#10b981':'#e11d48'}">مصرف − (متابولیسم + ورزش) = <b>${FA(Math.round(net))}</b> ${net<0?'(کسری؛ مناسب کاهش وزن ✅)':'(مازاد)'}</div></div>`}
 /* ===== پروفایل ===== */
 const AVS=['👩','👩‍🦰','👩‍🦱','👱‍♀️','👩‍🦳','🧕','👸','🦸‍♀️','🧚‍♀️','💃','🌸','🌷','🦋','🐱','🐰','🦄','🍓','⭐'];
-function prof(){return prof0()+remCard()+idCard()}function prof0(){const p=P(),pl=BILLING.plans.find(x=>x.id==U().plan)||BILLING.plans[0];
+function prof(){return prof0()+remCard()+idCard()}function prof0(){const p=P();
 return `<div class="card" style="text-align:center"><div class="av" style="width:90px;height:90px;font-size:52px;margin:auto">${S_().avatar.t=='i'?`<img src="${S_().avatar.v}">`:S_().avatar.v}</div>
-<h3>${p.name||me}</h3><span class="pill">@${me}</span> <span class="pill">پلن: ${pl.name}</span></div>
+<h3>${p.name||me}</h3><span class="pill">@${me}</span></div>
 <div class="card"><h3>🎭 آواتار</h3><div class="avs">${AVS.map(a=>`<span onclick="setAvatar('e','${a}')">${a}</span>`).join('')}</div></div>
 <div class="card"><h3>📷 عکس‌های من</h3><input type="file" id="fi" accept="image/*" multiple onchange="upl(this.files)">
 <div class="ph">${S_().photos.map((x,i)=>`<div><img src="${x}" onclick="setAvatar('i',S_().photos[${i}])"><div class="row"><button class="sm g" onclick="setAvatar('i',S_().photos[${i}])">پروفایل</button><button class="d" onclick="delP(${i})">✕</button></div></div>`).join('')}</div>
@@ -1494,7 +1513,7 @@ return `<div class="card" style="text-align:center"><div class="av" style="width
 سن<input id="ag" type="number" value="${p.age}">قد<input id="ht" type="number" value="${p.h}">
 فعالیت<select id="af">${Object.entries(AF).map(([k,v])=>`<option value=${k} ${k==p.af?'selected':''}>${v}</option>`).join('')}</select>
 <button class="s" onclick="saveSet()">ذخیره</button></div>
-<div class="card"><h3>💎 اشتراک</h3><div class="msg">فعلاً همه امکانات <b>رایگان</b> است. در آینده پلن‌های ویژه اضافه می‌شود: ${BILLING.plans[1].features.join('، ')}.</div></div>
+<div class="card"><h3>💎 اشتراک کلوب اندام نو</h3><p>${clubInfo}</p><p>وضعیت: ${foodEsc(clubStatus(U()))} · پایان: ${foodEsc(clubTime(clubEnd(U())))}</p></div>
 <div class="card"><button onclick="exp()">⬇️ دانلود پشتیبان</button><button class="g" onclick="logout()">🚪 خروج</button>
 <button style="background:#e11d48" onclick="if(confirm('همه داده‌های شما پاک شود؟')){U().data=emptyData();saveDB();render()}">🗑️ پاک کردن داده‌ها</button></div>
 <p style="text-align:center;color:#9d6b8c;font-size:12px">این برنامه جایگزین مشاوره پزشک نیست.</p>`}
@@ -1507,12 +1526,19 @@ function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(ne
 /* ===== مدیریت ===== */
 function admin(){if(U().role!='admin')return'';
 if(!window.admLoaded){window.admLoaded=1;FB.list().then(l=>{ADM=l;render()});}
-const us=ADM;
-return pendCard()+`<div class="card"><h3>🛡️ مدیریت کاربران (${FA(us.length)})</h3><button class="g" onclick="window.admLoaded=0;render()">🔄 بازخوانی</button><table><tr><th>کاربر</th><th>پلن</th><th>وضعیت</th><th></th></tr>
+const us=ADM,at=Date.now(),exp=us.filter(([id,u])=>id!==me&&clubEnd(u)&&clubEnd(u)<=at).length,soon=us.filter(([id,u])=>id!==me&&clubEnd(u)>at&&clubEnd(u)-at<=72*HOUR_MS).length;
+return pendCard()+`<div class="card"><h3>🛡️ مدیریت کاربران (${FA(us.length)})</h3><p role="status">هشدار اشتراک: ${FA(soon)} حساب نزدیک پایان (تا ۷۲ ساعت) · ${FA(exp)} حساب منقضی</p><button class="g" onclick="window.admLoaded=0;render()">🔄 بازخوانی</button><table><tr><th>کاربر</th><th>اشتراک کلوب</th><th>وضعیت</th><th></th></tr>
 ${us.map(([id,x],idx)=>{const self=id==me;return `<tr><td>${foodEsc(x.username)}${self?' 👑':''}<br><small>${x.created?foodEsc(jf(x.created)):''}</small></td>
-<td><select style="padding:4px;margin:0" onchange="FB.save('${id}',{plan:this.value})">${BILLING.plans.map(p=>`<option value=${p.id} ${x.plan==p.id?'selected':''}>${p.name}</option>`).join('')}</select></td>
+<td>${foodEsc(clubStatus(x))}<br><small>${foodEsc(clubTime(clubEnd(x)))}</small><br><button class="sm g" onclick="paymentForm(${idx})">ثبت واریز</button></td>
 <td>${x.banned?'<span class="tag" style="background:#e11d48">مسدود</span>':x.status=='pending'?'<span class="tag" style="background:#f59e0b">در انتظار</span>':x.status=='rejected'?'<span class="tag" style="background:#6b7280">ردشده</span>':'<span class="tag" style="background:#10b981">فعال</span>'}</td>
 <td><button class="sm g" onclick="userReport(${idx})">گزارش کاربر</button> ${self?'':`<button class="sm ${x.banned?'s':'d'}" onclick="ban('${id}',${!x.banned})">${x.banned?'آزاد':'Ban'}</button> <button class="sm d" onclick="delU('${id}')">حذف</button>`}</td></tr>`}).join('')}</table></div>`}
+function paymentForm(idx){const [id,x]=ADM[idx]||[];if(!id||U()?.role!=='admin')return;const dt=new Date(Date.now()+12600000).toISOString().slice(0,16);
+$('#mod').innerHTML=`<div class="modal"><div><h3>ثبت واریز: ${foodEsc(x.username)}</h3><form data-uid="${foodEsc(id)}" onsubmit="savePayment(event,this.dataset.uid)"><label for="clubPaid">تاریخ و ساعت واریز (میلادی، به وقت تهران)</label><input id="clubPaid" type="datetime-local" value="${dt}" required><label for="clubTrack">شمارهٔ پیگیری</label><input id="clubTrack" maxlength="80" required><p>اعتبار از زمان واریز: ۷۲۰ ساعت.</p><button type="submit">ثبت واریز</button> <button class="g" type="button" onclick="this.closest('.modal').remove()">بستن</button></form></div></div>`;}
+async function savePayment(e,id){e.preventDefault();const actor=me,tracking=$('#clubTrack').value.trim(),paidAt=Date.parse($('#clubPaid').value+'+03:30');if(!id||U()?.role!=='admin'||!tracking||!Number.isFinite(paidAt)||paidAt>Date.now()+60000)return alert('تاریخ، ساعت یا شمارهٔ پیگیری معتبر نیست.');try{if(!await FB.isAdmin(actor)||me!==actor)return;await FB.save(id,{clubPayment:{paidAt,tracking,recordedBy:actor,recordedAt:Date.now()}});if(me!==actor)return;if(id===me)U().clubPayment={paidAt,tracking};$('#mod').innerHTML='';window.admLoaded=0;render();}catch(e){alert(errFa(e));}}
+const reportCSS=`body{font:15px system-ui,sans-serif;margin:24px;color:#182233}table{border-collapse:collapse;width:100%}th,td{border:1px solid #aaa;padding:6px;text-align:right}dl div{display:flex;gap:12px}dt{font-weight:bold}dd{margin:0}.rp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.rp-card,.rp-chart{border:1px solid #aab4c4;border-radius:12px;padding:10px;break-inside:avoid}.rp-chart svg{display:block;width:100%;height:auto}.rp-head{display:flex;align-items:center;gap:14px}.rp-photo{width:76px;height:76px;object-fit:cover;border-radius:50%}tr{break-inside:avoid}thead{display:table-header-group}@media print{body{margin:0}@page{margin:14mm}.rp-grid{grid-template-columns:repeat(2,1fr)}}`;
+function reportDoc(body){return `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>گزارش کاربر</title><style>${reportCSS}</style><body>${body}</body></html>`;}
+function reportPlot(title,values){const v=values.filter(([d,n])=>typeof n==='number'&&Number.isFinite(n));if(!v.length)return '';const lo=Math.min(...v.map(x=>x[1])),hi=Math.max(...v.map(x=>x[1])),span=hi-lo||1,pts=v.map((x,i)=>[v.length===1?160:20+280*i/(v.length-1),hi===lo?58:94-72*(x[1]-lo)/span]);return `<div class="rp-chart"><b>${title}</b><svg viewBox="0 0 320 108" role="img" aria-label="${title}"><path d="M20 94H300M20 58H300M20 22H300" stroke="#aab4c4" fill="none"/><polyline points="${pts.map(p=>p.join(',')).join(' ')}" stroke="#8b36a2" stroke-width="3" fill="none"/>${pts.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.5" fill="#8b36a2"/>`).join('')}</svg><small>${foodEsc(jf(v[0][0]))} تا ${foodEsc(jf(v.at(-1)[0]))} · بازهٔ مقادیر ${R2(lo)} تا ${R2(hi)}</small></div>`;}
+function printUserReport(body){const frame=document.createElement('iframe');frame.setAttribute('title','چاپ گزارش کاربر');frame.style.cssText='position:fixed;width:0;height:0;border:0';frame.onload=()=>{const w=frame.contentWindow;const go=()=>{w.addEventListener('afterprint',()=>frame.remove(),{once:true});w.focus();w.print();};Promise.all([...w.document.images].map(img=>{img.loading='eager';return img.decode().catch(()=>{});})).then(go);};frame.srcdoc=reportDoc(body);document.body.append(frame);}
 function reportContent(id,x){const d=x.data||{},p=d.profile||{},esc=foodEsc;
 const val=v=>esc(v==null||v===''?'—':typeof v==='number'?FA(v):v);
 const date=v=>v?val(/^\d{4}-\d{2}-\d{2}$/.test(v)?jf(v):v):'—';
@@ -1521,23 +1547,26 @@ const tabular=(headers,rows)=>rows.length?`<div style="overflow-x:auto"><table><
 const dates=o=>Object.keys(o||{}).sort().reverse(),w=dates(d.w),a=dates(d.act),m=dates(d.meals);
 const mealRows=m.flatMap(day=>Object.entries(d.meals[day]||{}).flatMap(([slot,items])=>Array.isArray(items)?items.filter(Boolean).map(f=>{const n=Number(f.n??1),k=Number(f.k);return [date(day),val(MEALS[slot]?.[1]??slot),val(f.name),val(f.qty==null?n:Math.round(f.qty*n*100)/100),val(f.unit??'سهم'),val(Number.isFinite(k*n)?Math.round(k*n*100)/100:null)];}):[]));
 const pics=[...(Array.isArray(d.photos)?d.photos:[]),...(d.avatar?.t==='i'?[d.avatar.v]:[])].filter(v=>typeof v==='string'&&/^data:image\/(?:jpe?g|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(v));
-return `<h2>گزارش کاربر: ${val(x.username)}</h2><h3>حساب و پروفایل</h3>${pairs([['شناسه حساب',val(id)],['نام کاربری',val(x.username)],['نام',val(p.name)],['عضویت',date(x.created)],['وضعیت',val(x.banned?'مسدود':({approved:'تأییدشده',pending:'در انتظار',rejected:'ردشده'}[x.status]??x.status))],['پلن',val(BILLING.plans.find(y=>y.id===x.plan)?.name??x.plan)],['یادداشت',val(x.note)],['سن',val(p.age)],['جنسیت',val(({m:'مرد',f:'زن',male:'مرد',female:'زن'})[p.sex]??p.sex)],['قد (سانتی‌متر)',val(p.h)],['شروع برنامه',date(p.start)],['وزن اولیه (کیلوگرم)',val(p.w0)],['هدف وزن (کیلوگرم)',val(p.target)],['BMI هدف',val(p.bmiT)],['ضریب فعالیت',val(p.af)]])}
+const avatar=d.avatar?.t==='i'&&pics.includes(d.avatar.v)?`<img class="rp-photo" src="${esc(d.avatar.v)}" alt="عکس پروفایل">`:`<span aria-label="آواتار" style="font-size:42px">${val(d.avatar?.t==='e'?d.avatar.v:'👤')}</span>`;
+const asc=xs=>[...xs].reverse(),plotAct=(title,key)=>reportPlot(title,asc(a).map(day=>[day,d.act[day]?.[key]])),total=key=>a.reduce((n,day)=>n+(Number(d.act[day]?.[key])||0),0);
+const dayCal=day=>Object.values(d.meals[day]||{}).flatMap(items=>Array.isArray(items)?items:[]).reduce((n,f)=>n+(Number(f?.k)*Number(f?.n??1)||0),0);
+return `<div class="rp-head">${avatar}<div><h2>داشبورد کاربر: ${val(x.username)}</h2><small>گزارش تهیه‌شده در ${val(clubTime(Date.now()))}</small></div></div><div class="rp-grid">${[['آخرین وزن (کیلوگرم)',d.w?.[w[0]]],['مجموع تنفس (دقیقه)',total('breath')],['مجموع آب (لیوان)',total('water')],['روزهای دارای ثبت غذا',m.length]].map(([k,v])=>`<div class="rp-card">${k}<br><b>${val(v)}</b></div>`).join('')}</div><h3>روند ثبت‌ها</h3><div class="rp-grid">${reportPlot('وزن (کیلوگرم)',asc(w).map(day=>[day,d.w[day]]))}${plotAct('تنفس (دقیقه)','breath')}${plotAct('آب (لیوان)','water')}${plotAct('قدم','steps')}${plotAct('خواب (ساعت)','sleep')}${reportPlot('کالری غذای روزانه',asc(m).map(day=>[day,dayCal(day)]))}</div><h3>حساب و پروفایل</h3>${pairs([['شناسه حساب',val(id)],['نام کاربری',val(x.username)],['نام',val(p.name)],['عضویت',date(x.created)],['وضعیت',val(x.banned?'مسدود':({approved:'تأییدشده',pending:'در انتظار',rejected:'ردشده'}[x.status]??x.status))],['اشتراک',val(clubStatus(x))],['زمان واریز',val(clubTime(x.clubPayment?.paidAt))],['پایان اشتراک',val(clubTime(clubEnd(x)))],['شماره پیگیری',val(x.clubPayment?.tracking)],['یادداشت',val(x.note)],['سن',val(p.age)],['جنسیت',val(({m:'مرد',f:'زن',male:'مرد',female:'زن'})[p.sex]??p.sex)],['قد (سانتی‌متر)',val(p.h)],['شروع برنامه',date(p.start)],['وزن اولیه (کیلوگرم)',val(p.w0)],['هدف وزن (کیلوگرم)',val(p.target)],['BMI هدف',val(p.bmiT)],['ضریب فعالیت',val(p.af)]])}
 <h3>سوابق وزن</h3>${tabular(['تاریخ','وزن (کیلوگرم)'],w.map(day=>[date(day),val(d.w[day])]))}
 <h3>سوابق وعده‌ها</h3>${tabular(['تاریخ','وعده','خوراکی','مقدار','واحد','کالری'],mealRows)}
-<h3>سوابق تنفس، فعالیت، خواب و آب</h3>${tabular(['تاریخ','تنفس (دقیقه)','قدم','ورزش پیشین (دقیقه)','خواب (ساعت)','آب (لیوان)'],a.map(day=>{const y=d.act[day]||{};return [date(day),val(y.breath),val(y.steps),val(y.min),val(y.sleep),val(y.water)];}))}
+<h3>سوابق تنفس، فعالیت، خواب و آب</h3>${tabular(['تاریخ','تنفس کل (دقیقه)','تنفس صبح','تنفس عصر','قدم','ورزش پیشین (دقیقه)','خواب (ساعت)','آب (لیوان)'],a.map(day=>{const y=d.act[day]||{};return [date(day),val(y.breath),val(y.breathAM),val(y.breathPM),val(y.steps),val(y.min),val(y.sleep),val(y.water)];}))}
 <h3>تصاویر ثبت‌شده</h3>${pics.length?[...new Set(pics)].map(src=>`<img src="${esc(src)}" alt="تصویر ثبت‌شدهٔ کاربر" loading="lazy" style="max-width:160px;max-height:180px;margin:4px">`).join(''):'<p>تصویری برای نمایش وجود ندارد.</p>'}`;}
 async function userReport(idx){const id=ADM[idx]?.[0],actor=me,host=$('#mod');if(!id||!actor||U()?.role!=='admin')return;
 host.innerHTML='<div class="modal"><div>در حال دریافت گزارش… <button class="g" onclick="this.closest(\'.modal\').remove()">بستن</button></div></div>';const panel=host.firstElementChild;
 const active=()=>me===actor&&U()?.role==='admin'&&tab==='admin'&&panel.isConnected;
 const allowed=async()=>active()&&await FB.isAdmin(actor)&&active();
 try{if(!await allowed()){if(active())throw Error();return;}const x=await FB.get(id);if(!active())return;if(!x)throw Error();
-const body=reportContent(id,x);panel.innerHTML=`<div><p><small>این گزارش شامل اطلاعات شخصی است. فایل را فقط با افراد مجاز به اشتراک بگذارید.</small></p><div class="row"><button type="button" data-report="html">دانلود نسخهٔ قابل چاپ</button><button type="button" data-report="json">دانلود داده‌های کامل حساب</button><button class="g" type="button" onclick="this.closest('.modal').remove()">بستن</button></div>${body}</div>`;
-for(const b of panel.querySelectorAll('[data-report]'))b.onclick=async()=>{if(!await allowed()){panel.remove();return;}const json=b.dataset.report==='json';const payload=json?JSON.stringify({uid:id,exportedAt:new Date().toISOString(),document:x},null,2):`<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>گزارش کاربر</title><style>body{font:15px sans-serif;margin:24px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #aaa;padding:6px;text-align:right}dl div{display:flex;gap:12px}dt{font-weight:bold}dd{margin:0}tr{break-inside:avoid}</style><body>${body}</body></html>`;const url=URL.createObjectURL(new Blob([payload],{type:json?'application/json':'text/html;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download=`user-report-${id.replace(/[^a-z0-9_-]/gi,'_')}.${json?'json':'html'}`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+const body=reportContent(id,x);panel.innerHTML=`<div><p><small>این گزارش شامل اطلاعات شخصی است. فایل را فقط با افراد مجاز به اشتراک بگذارید.</small></p><div class="row"><button type="button" data-report="print">چاپ / ذخیره PDF</button><button type="button" data-report="html">دانلود گزارش HTML</button><button type="button" data-report="json">دانلود داده‌های کامل حساب</button><button class="g" type="button" onclick="this.closest('.modal').remove()">بستن</button></div><style>${reportCSS.replace(/^body\{[^}]*\}/,'')}</style>${body}</div>`;
+for(const b of panel.querySelectorAll('[data-report]'))b.onclick=async()=>{if(!await allowed()){panel.remove();return;}if(b.dataset.report==='print'){printUserReport(body);return;}const json=b.dataset.report==='json';const payload=json?JSON.stringify({uid:id,exportedAt:new Date().toISOString(),document:x},null,2):reportDoc(body);const url=URL.createObjectURL(new Blob([payload],{type:json?'application/json':'text/html;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download=`user-report-${id.replace(/[^a-z0-9_-]/gi,'_')}.${json?'json':'html'}`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 }catch(e){if(active())panel.innerHTML='<div>گزارش قابل دریافت نیست. دسترسی مدیر در Firestore و اتصال را بررسی کنید. <button class="g" onclick="this.closest(\'.modal\').remove()">بستن</button></div>';}}
 
 async function ban(id,v){await FB.save(id,{banned:v});window.admLoaded=0;render()}
 async function delU(id){if(confirm('حذف اطلاعات این کاربر؟')){await FB.del(id);window.admLoaded=0;render()}}
-(async()=>{render();FB=await FBready;FB.onAuth(async u=>{const next=u&&u.uid;if(curUid!==next){$('#mod').innerHTML='';ADM=[];window.admLoaded=0;}curUid=next;if(window.regBusy)return;
+(async()=>{render();FB=await FBready;FB.onAuth(async u=>{const next=u&&u.uid;if(curUid!==next){$('#mod').innerHTML='';ADM=[];window.admLoaded=0;tab='home';}curUid=next;if(window.regBusy)return;
  if(u){const d=await loadUser(u.uid).catch(()=>null);if(!d){await FB.logout();me=null}}else{me=null}
  ready=true;render()})})();
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
@@ -1610,27 +1639,15 @@ const ART=[['تغذیه','🥗','سرعت ایمن کاهش وزن','کاهش ح
 ['ذهن','🧠','خوردن هیجانی','قبل از خوردن بپرسید: گرسنه‌ام یا ناراحت؟ ده دقیقه صبر، آب نوشیدن یا قدم‌زدن اغلب میل را کم می‌کند.'],
 ['ذهن','🌷','لغزش یعنی شکست نیست','یک وعده بیشتر خوردن مسیر را خراب نمی‌کند. وعده بعدی را عادی ادامه دهید و خودتان را سرزنش نکنید.']];
 const ACOL={'تغذیه':'#16a34a','ورزش':'#ec4899','سبک زندگی':'#8b5cf6','ذهن':'#3b82f6'};
-function learn(){return `<div class="card"><h3 style="color:var(--info)">📚 آموزش و نکات</h3><input id="lq" placeholder="🔍 جستجو (مثلاً آب، خواب، پروتئین)" oninput="lf()">
-<div id="la">${ART.map(a=>`<details class="art" data-t="${a[0]} ${a[2]} ${a[3]}"><summary><span class="tag" style="background:${ACOL[a[0]]}">${a[0]}</span> ${a[1]} ${a[2]}</summary><p>${a[3]}</p></details>`).join('')}</div>
-<p id="ln" style="display:none">موردی پیدا نشد.</p><small>⚕️ این مطالب آموزشی است و جایگزین نظر پزشک نیست. در بارداری، بیماری یا مصرف دارو حتماً با پزشک یا متخصص تغذیه مشورت کنید.</small></div>`}
-function lf(){const q=$('#lq').value.trim();let n=0;document.querySelectorAll('#la .art').forEach(e=>{const h=!e.dataset.t.includes(q);e.style.display=h?'none':'';if(!h)n++});$('#ln').style.display=n?'none':''}
-/* یادآورها (داخل پروفایل) */
-const remG=()=>S_().rem||{water:0,weigh:0,move:0,wt:'08:00',mt:'18:00'};
-function remTog(k){const r=S_().rem=remG();r[k]=r[k]?0:1;saveDB();if(r[k]&&'Notification'in window&&Notification.permission=='default')Notification.requestPermission();render()}
-function remSet(k,v){const r=S_().rem=remG();r[k]=v;saveDB()}
-function remCard(){const r=remG(),np='Notification'in window?Notification.permission:'denied';
-const b=(k,t)=>`<button class="${r[k]?'on':''}" onclick="remTog('${k}')">${t}</button>`;
-return `<div class="card"><h3>🔔 یادآورها</h3><div class="seg">${b('water','💧 آب')}${b('weigh','⚖️ وزن')}${b('move','🏃‍♀️ ورزش')}</div>
-<div class="row" style="margin-top:6px"><div>ساعت وزن‌کشی<input type="time" dir="ltr" value="${r.wt}" onchange="remSet('wt',this.value)"></div><div>ساعت ورزش<input type="time" dir="ltr" value="${r.mt}" onchange="remSet('mt',this.value)"></div></div>
-<small>آب: هر دو ساعت از ۹ صبح تا ۹ شب. ${np=='granted'?'✅ اعلان مرورگر فعال است.':np=='denied'?'⚠️ اعلان مرورگر مجاز نیست؛ یادآورها فقط داخل برنامه نمایش داده می‌شوند.':'برای اعلان، اجازه مرورگر را بدهید.'} یادآورها وقتی برنامه باز یا در پس‌زمینه باشد کار می‌کنند.</small></div>`}
-function notify(t){toast(t);try{if('Notification'in window&&Notification.permission=='granted')navigator.serviceWorker.ready.then(r=>r.showNotification('اندام نو',{body:t,icon:'icon.svg',dir:'rtl',lang:'fa'}))}catch(e){}}
-function remTick(){if(!me||!U()||!U().data||!P())return;const r=S_().rem;if(!r)return;const n=new Date(),h=n.getHours(),m=n.getMinutes(),hm=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
-const f=(k,t)=>{const key='rem'+k+todayISO()+hm;try{if(localStorage.getItem(key))return;localStorage.setItem(key,1)}catch(e){}notify(t)};
-if(r.water&&m==0&&h>=9&&h<=21&&h%2==1)f('w','💧 وقت نوشیدن یک لیوان آب!');
-if(r.weigh&&hm==r.wt)f('g','⚖️ وقت وزن‌کشی صبحگاهی است');
-if(r.move&&hm==r.mt)f('m','🏃‍♀️ کمی تحرک؛ فقط ۱۵ دقیقه راه برو!')}
-setInterval(remTick,20000);
-Object.assign(window,{chal,learn,lvCard,remCard,lf,remTog,remSet,toast});
+let lessons=[],lessonState='';
+function loadLessons(){const id=me;lessonState='loading';FB.lessons().then(x=>{if(me!==id)return;lessons=x;lessonState='done';if(tab==='learn')render();}).catch(()=>{if(me!==id)return;lessonState='error';if(tab==='learn')render();});}
+function learn(){if(!lessonState)loadLessons();const items=[...ART,...lessons.map(x=>[x.category,'📖',x.title,x.body])];return `<div class="card"><h3>📚 آموزش و نکات</h3>${U().role==='admin'?`<form onsubmit="publishLesson(event)"><label>دسته<input id="lsCat" required maxlength="40"></label><label>عنوان<input id="lsTitle" required maxlength="120"></label><label>متن<textarea id="lsBody" required maxlength="12000"></textarea></label><button>انتشار مطلب آموزشی</button></form>`:''}${lessonState==='error'?'<p>دریافت مطالب افزوده‌شده ممکن نشد.</p>':''}<input id="lq" placeholder="جست‌وجو" oninput="lf()"><div id="la">${items.map(([c,i,t,b])=>`<details class="art" data-t="${foodEsc(c+' '+t+' '+b)}"><summary><span class="tag" style="background:${ACOL[c]||'#555'}">${foodEsc(c)}</span> ${i} ${foodEsc(t)}</summary><p style="white-space:pre-wrap">${foodEsc(b)}</p></details>`).join('')}</div><p id="ln" hidden>موردی پیدا نشد.</p><small>مطالب آموزشی جایگزین نظر پزشک نیستند.</small></div>`;}
+function lf(){const q=$('#lq').value.trim();let n=0;document.querySelectorAll('#la .art').forEach(e=>{e.hidden=!e.dataset.t.includes(q);if(!e.hidden)n++;});$('#ln').hidden=!!n;}
+async function publishLesson(e){e.preventDefault();const actor=me,category=$('#lsCat').value.trim(),title=$('#lsTitle').value.trim(),body=$('#lsBody').value.trim();if(U()?.role!=='admin'||!category||!title||!body)return;try{if(!await FB.isAdmin(actor)||me!==actor)return;await FB.addLesson(crypto.randomUUID(),{category,title,body,createdBy:actor,createdAt:Date.now()});if(me===actor)loadLessons();}catch(e){alert(errFa(e));}}
+function remCard(){return `<div class="card"><h3>🔔 یادآورها</h3><p>باشگاه تنفس: ۰۸:۰۰ صبح و ۱۷:۰۰ عصر · وزن‌کشی: ۰۹:۰۰ صبح (به وقت تهران)</p><p>یادآور آب: هر یک ساعت در برنامهٔ باز. برای ادامه، مصرف آب را ثبت کنید یا اگر محدودیت پزشکی دارید، آن را به تعویق بیندازید.</p><small>یادآور داخل برنامه است؛ پس از بسته‌شدن برنامه اعلان تضمین نمی‌شود.</small></div>`;}
+Object.assign(window,{gateDueView:()=>{if(!ready||!me||!baseComplete(P())||U().banned||U().role==='admin')return;if(!clubActive(U())){if(!$('#clubRefresh'))render();return;}if(!$('#dailyGateForm'))dailyGate();}});
+setInterval(()=>window.gateDueView(),20000);
+Object.assign(window,{chal,learn,lvCard,remCard,lf,publishLesson,toast});
 })();
 </script><script>
 /* ===== تایید ثبت‌نام توسط مدیر ===== */
