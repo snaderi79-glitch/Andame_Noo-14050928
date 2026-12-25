@@ -150,11 +150,13 @@ nav{overflow:visible}nav a{position:relative}.dot{position:absolute;top:2px;righ
 <header><div class="av" id="hav">🌸</div><div><h1>اندام نو</h1><small id="today"></small></div></header>
 <main id="app" role="main"></main><nav id="nav"></nav><div id="mod"></div>
 <script type="module">
-import {firebaseConfig} from './firebase-config.js';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import {getFirestore,doc,getDoc,setDoc,updateDoc,deleteDoc,getDocs,collection,runTransaction,getDocsFromServer} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import {getFirestore,doc,getDoc,setDoc,updateDoc,deleteDoc,getDocs,collection,runTransaction,getDocsFromServer,onSnapshot} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
+try{
+const {firebaseConfig}=await import('./firebase-config.js');
+if(!firebaseConfig?.projectId||!firebaseConfig?.apiKey)throw new Error('invalid Firebase configuration');
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 const em=u=>u+'@andamno.app';
 window.FBres({
@@ -168,13 +170,18 @@ window.FBres({
  get:async uid=>{const x=await getDoc(doc(db,'users',uid));return x.exists()?x.data():null},
  isAdmin:async uid=>{try{return (await getDoc(doc(db,'admins',uid))).exists()}catch(e){return false}},
  save:(uid,d)=>updateDoc(doc(db,'users',uid),d),
- list:async()=>(await getDocsFromServer(collection(db,'users'))).docs.map(x=>[x.id,x.data()]),
+ projectId:firebaseConfig.projectId,
+ list:async uid=>{if(auth.currentUser?.uid!==uid)throw Object.assign(new Error('نشست مدیر معتبر نیست.'),{code:'unauthenticated'});
+ return (await getDocsFromServer(collection(db,'users'))).docs.map(x=>[x.id,x.data()]);},
+ watchUsers:(uid,receive,fail)=>{if(auth.currentUser?.uid!==uid){queueMicrotask(()=>fail({code:'unauthenticated'}));return ()=>{};}return onSnapshot(collection(db,'users'),{includeMetadataChanges:true},snap=>{if(auth.currentUser?.uid===uid&&!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites)receive(snap.docs.map(x=>[x.id,x.data()]));},fail);},
  lessons:async()=>(await getDocs(collection(db,'lessons'))).docs.map(x=>x.data()),
  addLesson:(id,d)=>setDoc(doc(db,'lessons',id),d),
  del:uid=>deleteDoc(doc(db,'users',uid))
 });
+}catch(e){console.error('Andam No startup',e);window.dispatchEvent(new Event('andam-config-error'));}
 </script>
 <script>
+window.addEventListener('andam-config-error',()=>{document.querySelector('#app').innerHTML='<div class="card" role="alert"><h3>اتصال برنامه برقرار نشد</h3><p>فایل firebase-config.js فعلی سایت باید کنار index.html باشد و برنامه از طریق HTTPS باز شود.</p><button onclick="location.reload()">تلاش دوباره</button></div>';});
 let FBres;const FBready=new Promise(r=>window.FBres=r);
 const $=s=>document.querySelector(s);
 const FA=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
@@ -1383,6 +1390,7 @@ function tabs(){const t=[['home','🏠','خانه','#d946a8'],['weight','⚖️'
 if(U().role=='admin')t.push(['admin','🛡️','مدیریت'+pendN(),'#4a2040']);return t}
 function setAv(){const a=S_().avatar;$('#hav').innerHTML=a.t=='i'?`<img src="${a.v}">`:a.v}
 function render(){
+if(tab!=='admin'||U()?.role!=='admin')stopAdminWatch();
 if(!ready){$('#app').innerHTML='<div class="card" style="text-align:center">⏳ در حال بارگذاری...</div>';return}
 if(!me||!DB.users[me])return authView()
 if(U().banned){$('#nav').innerHTML='';$('#app').innerHTML='<div class="card" style="text-align:center"><h3>⛔ حساب شما مسدود شده است</h3><button onclick="logout()">خروج</button></div>';return}
@@ -1530,13 +1538,18 @@ function upl(files){[...files].slice(0,6).forEach(f=>{const r=new FileReader();r
 try{S_().photos.push(c.toDataURL('image/jpeg',.78));saveDB();render()}catch(e){alert('حافظه دستگاه پر است')}};im.src=r.result};r.readAsDataURL(f)})}
 function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S_())],{type:'application/json'}));a.download='andam-no-backup.json';a.click()}
 /* ===== مدیریت ===== */
+let adminRead={state:'idle'},adminReadSeq=0,adminUnwatch=null,adminWatchSeq=0;
+function stopAdminWatch(){++adminWatchSeq;adminUnwatch?.();adminUnwatch=null;}
+function applyAdminList(list){ADM=list.sort(([,a],[,b])=>(Number(b.registeredAt)||0)-(Number(a.registeredAt)||0)||String(b.created||'').localeCompare(String(a.created||'')));adminRead={state:'ok',at:Date.now()};}
+const signupTime=x=>{try{return Number.isFinite(x?.registeredAt)&&Math.abs(x.registeredAt)<=8640000000000000?clubTime(x.registeredAt):typeof x?.created==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.created)?jf(x.created):'—';}catch{return '—';}};
+function adminReadText(){const {state,code,at}=adminRead;if(state==='loading')return 'در حال دریافت کاربران از سرور…';if(state==='error')return 'بازخوانی ناموفق بود ('+code+'). '+({'permission-denied':'قواعد Firestore باید خواندن سند admins برای همین مدیر و list مجموعهٔ users را برای مدیر مجاز کنند.','admin-record-missing':'سند admins با شناسهٔ حساب فعلی در این پروژه پیدا نشد.','unavailable':'سرور در دسترس نیست؛ اتصال را بررسی و دوباره تلاش کنید.','unauthenticated':'دوباره وارد حساب مدیر شوید.'}[code]||'اتصال و تنظیمات Firebase را بررسی کنید.')+(ADM.length?' فهرست قبلی نمایش داده می‌شود.':'');if(state==='ok')return `${FA(ADM.length)} پرونده از سرور دریافت شد؛ ${FA(ADM.filter(([,x])=>!['approved','rejected'].includes(x.status)).length)} منتظر تأیید. آخرین بازخوانی: ${clubTime(at)}`;return 'برای دریافت فهرست، بازخوانی را بزنید.';}
 function admin(){if(U().role!='admin')return'';
 
 const us=ADM,at=Date.now(),exp=us.filter(([id,u])=>id!==me&&clubEnd(u)&&clubEnd(u)<=at).length,soon=us.filter(([id,u])=>id!==me&&clubEnd(u)>at&&clubEnd(u)-at<=72*HOUR_MS).length;
-return pendCard()+`<div class="card"><h3>🛡️ مدیریت کاربران (${FA(us.length)})</h3><p role="status">هشدار اشتراک: ${FA(soon)} حساب نزدیک پایان (تا ۷۲ ساعت) · ${FA(exp)} حساب منقضی</p><button class="g" onclick="reloadAdmin()">🔄 بازخوانی</button><table><tr><th>کاربر</th><th>اشتراک کلوب</th><th>وضعیت</th><th></th></tr>
-${us.map(([id,x],idx)=>{const self=id==me;return `<tr><td>${foodEsc(x.username)}${self?' 👑':''}<br><small>${x.created?foodEsc(jf(x.created)):''}</small></td>
+return `<div class="card"><p role="status">${foodEsc(adminReadText())}</p><small>پروژهٔ Firebase: <b dir="ltr">${foodEsc(FB.projectId||'—')}</b> · شناسهٔ مدیر: <b dir="ltr">${foodEsc(me)}</b></small></div>`+pendCard()+`<div class="card"><h3>🛡️ مدیریت کاربران (${FA(us.length)})</h3><p role="status">هشدار اشتراک: ${FA(soon)} حساب نزدیک پایان (تا ۷۲ ساعت) · ${FA(exp)} حساب منقضی</p><button class="g" onclick="reloadAdmin()">🔄 بازخوانی</button><table><tr><th>کاربر</th><th>اشتراک کلوب</th><th>وضعیت</th><th></th></tr>
+${us.map(([id,x],idx)=>{const self=id==me;return `<tr><td>${foodEsc(x.username)}${self?' 👑':''}<br><small>${foodEsc(signupTime(x))}</small></td>
 <td>${foodEsc(clubStatus(x))}<br><small>${foodEsc(clubTime(clubEnd(x)))}</small><br><button class="sm g" onclick="paymentForm(${idx})">ثبت واریز</button></td>
-<td>${x.banned?'<span class="tag" style="background:#e11d48">مسدود</span>':x.status=='pending'?'<span class="tag" style="background:#f59e0b">در انتظار</span>':x.status=='rejected'?'<span class="tag" style="background:#6b7280">ردشده</span>':'<span class="tag" style="background:#10b981">فعال</span>'}</td>
+<td>${x.banned?'<span class="tag" style="background:#e11d48">مسدود</span>':!['approved','rejected'].includes(x.status)?'<span class="tag" style="background:#f59e0b">در انتظار</span>':x.status=='rejected'?'<span class="tag" style="background:#6b7280">ردشده</span>':'<span class="tag" style="background:#10b981">فعال</span>'}</td>
 <td><button class="sm g" onclick="userReport(${idx})">گزارش کاربر</button> ${self?'':`<button class="sm g" onclick="passwordForm(${idx})">تغییر رمز</button>`} ${self?'':`<button class="sm ${x.banned?'s':'d'}" onclick="ban('${id}',${!x.banned})">${x.banned?'آزاد':'Ban'}</button> <button class="sm d" onclick="delU('${id}')">حذف</button>`}</td></tr>`}).join('')}</table></div>`}
 function paymentForm(idx){const [id,x]=ADM[idx]||[];if(!id||U()?.role!=='admin'||x.status==='rejected')return;const approve=x.status!=='approved',dt=new Date(Date.now()+12600000).toISOString().slice(0,16);
 $('#mod').innerHTML=`<div class="modal"><div><h3>${approve?'تأیید عضویت و ثبت واریز':'ثبت واریز'}: ${foodEsc(x.username)}</h3><form data-uid="${foodEsc(id)}" data-approve="${approve}" onsubmit="savePayment(event,this.dataset.uid,this.dataset.approve==='true')"><label for="clubPaid">تاریخ و ساعت واریز (میلادی، به وقت تهران)</label><input id="clubPaid" type="datetime-local" value="${dt}" required><label for="clubTrack">شمارهٔ پیگیری</label><input id="clubTrack" maxlength="80" required><p>اعتبار از زمان واریز: ۷۲۰ ساعت.</p><button type="submit">${approve?'ثبت واریز و تأیید دسترسی':'ثبت واریز'}</button> <button class="g" type="button" onclick="this.closest('.modal').remove()">بستن</button></form></div></div>`;}
@@ -1574,9 +1587,9 @@ const body=reportContent(id,x);panel.innerHTML=`<div><p><small>این گزارش
 for(const b of panel.querySelectorAll('[data-report]'))b.onclick=async()=>{if(!await allowed()){panel.remove();return;}if(b.dataset.report==='print'){printUserReport(body);return;}const json=b.dataset.report==='json';const payload=json?JSON.stringify({uid:id,exportedAt:new Date().toISOString(),document:x},null,2):reportDoc(body);const url=URL.createObjectURL(new Blob([payload],{type:json?'application/json':'text/html;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download=`user-report-${id.replace(/[^a-z0-9_-]/gi,'_')}.${json?'json':'html'}`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 }catch(e){if(active())panel.innerHTML='<div>گزارش قابل دریافت نیست. دسترسی مدیر در Firestore و اتصال را بررسی کنید. <button class="g" onclick="this.closest(\'.modal\').remove()">بستن</button></div>';}}
 
-async function ban(id,v){await FB.save(id,{banned:v});window.admLoaded=0;render()}
-async function delU(id){if(confirm('حذف اطلاعات این کاربر؟')){await FB.del(id);window.admLoaded=0;render()}}
-(async()=>{render();FB=await FBready;FB.onAuth(async u=>{const next=u?.uid||null,epoch=++authEpoch;if(curUid!==next){$('#mod').innerHTML='';ADM=[];window.admLoaded=0;tab='home';}curUid=next;if(authBusy)return;me=null;
+async function ban(id,v){await FB.save(id,{banned:v});reloadAdmin()}
+async function delU(id){if(confirm('حذف اطلاعات این کاربر؟')){await FB.del(id);reloadAdmin()}}
+(async()=>{render();FB=await FBready;FB.onAuth(async u=>{const next=u?.uid||null,epoch=++authEpoch;if(curUid!==next){$('#mod').innerHTML='';stopAdminWatch();ADM=[];adminRead={state:'idle'};++adminReadSeq;window.admLoaded=0;tab='home';}curUid=next;if(authBusy)return;me=null;
 try{if(next&&!await loadUser(next)&&epoch===authEpoch){authMessage='درخواست عضویت این حساب کامل نشده است. با همان نام کاربری و رمز در بخش ثبت‌نام دوباره تلاش کنید.';authMode='reg';await FB.logout();}}catch(e){if(epoch!==authEpoch)return;authMessage=errFa(e);await FB.logout().catch(()=>{});}if(epoch===authEpoch){ready=true;render();}});})();
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
 </script><script>
@@ -1672,11 +1685,16 @@ $('#app').innerHTML=`<div class="card" style="text-align:center"><div style="fon
 async function recheck(){if(me)await refreshClub();}
 function pendCard(){const l=pend();if(!l.length)return'';
 return `<div class="card" style="border:2px solid #f59e0b"><h3>📩 درخواست‌های ثبت‌نام (${FA(l.length)})</h3><small>برای فعال‌سازی، اطلاعات واریز را ثبت و درخواست را تأیید کنید.</small>
-${l.map(([id,x])=>{const idx=ADM.findIndex(([uid])=>uid===id);return `<div class="msg" style="--c:#f59e0b"><b dir="ltr">${foodEsc(x.username)}</b> <small>· ${foodEsc(x.registeredAt?clubTime(x.registeredAt):x.created?jf(x.created):'')}</small><br><small>شناسه: ${foodEsc(id)}</small>${x.note?'<br><small>'+foodEsc(x.note)+'</small>':''}
+${l.map(([id,x])=>{const idx=ADM.findIndex(([uid])=>uid===id);return `<div class="msg" style="--c:#f59e0b"><b dir="ltr">${foodEsc(x.username)}</b> <small>· ${foodEsc(signupTime(x))}</small><br><small>شناسه: ${foodEsc(id)}</small>${x.note?'<br><small>'+foodEsc(x.note)+'</small>':''}
 <div class="row" style="margin-top:6px"><button class="s sm" onclick="paymentForm(${idx})">ثبت واریز و تأیید</button><button class="d sm" onclick="rejectU(${idx})">رد</button></div></div>`;}).join('')}</div>`;}
 async function rejectU(idx){const actor=me,id=ADM[idx]?.[0];if(!id||U()?.role!=='admin'||!confirm('این درخواست رد شود؟'))return;try{if(!await FB.isAdmin(actor)||me!==actor)return;const x=await FB.get(id);if(me!==actor||!x||['approved','rejected'].includes(x.status))return;await FB.decide(id,x.status??null,{status:'rejected',decidedAt:todayISO()});if(me===actor)reloadAdmin();}catch(e){alert(errFa(e));}}
-async function reloadAdmin(show=true){const actor=me;if(U()?.role!=='admin')return;window.admLoaded=1;try{const list=await FB.list();if(me!==actor||U()?.role!=='admin')return;ADM=list;render();}catch(e){if(show&&me===actor)alert('بازخوانی کاربران ممکن نشد: '+errFa(e));}}
-function admBoot(){if(U()?.role==='admin'&&!window.admLoaded)reloadAdmin(false);}
+function startAdminWatch(){if(adminUnwatch||tab!=='admin'||U()?.role!=='admin')return;const actor=me,seq=++adminWatchSeq,current=()=>me===actor&&adminWatchSeq===seq&&tab==='admin'&&U()?.role==='admin';adminUnwatch=FB.watchUsers(actor,list=>{if(!current())return;++adminReadSeq;applyAdminList(list);render();},e=>{if(!current())return;stopAdminWatch();if(adminRead.state!=='loading'){adminRead={state:'error',code:e.code||'unknown'};render();}});}
+async function reloadAdmin(){const actor=me;if(U()?.role!=='admin')return;const seq=++adminReadSeq;const current=()=>me===actor&&U()?.role==='admin'&&seq===adminReadSeq;
+window.admLoaded=1;adminRead={state:'loading'};if(tab==='admin')render();
+try{const list=await FB.list(actor);if(!current())return;applyAdminList(list);if(tab==='admin')startAdminWatch();}
+catch(e){if(!current())return;adminRead={state:'error',code:e.code||'unknown'};}
+if(tab==='admin')render();}
+function admBoot(){if(tab!=='admin'||U()?.role!=='admin')return;if(!window.admLoaded){window.admLoaded=1;queueMicrotask(()=>{if(tab==='admin'&&adminRead.state==='idle')reloadAdmin();});}else if(adminRead.state==='ok')startAdminWatch();}
 Object.assign(window,{pendingView,recheck,pendCard,rejectU,admBoot,pendN,reloadAdmin});
 })();
 </script><script>
