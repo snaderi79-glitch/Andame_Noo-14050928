@@ -1366,7 +1366,7 @@ steps.forEach(n=>{h+=`<div class="cell ${n>cs?'off':''} ${n==cs?'now':''}" style
 return h+`<div class="r" style="margin-top:6px"><div class="cell" style="background:#111;padding:10px;font-size:15px">🚩 شروع — ${R2(p.w0)} کیلوگرم</div></div></div>`}
 /* ===== صفحات ===== */
 let tab='home',cm='d',selDate=todayISO();
-function tabs(){const t=[['home','🏠','خانه','#d946a8'],['weight','⚖️','وزن','#8b5cf6'],['chart','📈','نمودار','#10b981'],['road','🗺️','گام‌ها','#f59e0b'],['food','🍽️','غذا','#fb7185'],['act','🏃‍♀️','تحرک','#ec4899'],['cmp','📊','مقایسه','#06b6d4'],['chal','🏆','چالش','#16a34a'],['learn','📚','آموزش','#3b82f6'],['prof','👤','پروفایل','#a855f7']];
+function tabs(){const t=[['home','🏠','خانه','#d946a8'],['weight','⚖️','وزن','#8b5cf6'],['chart','📈','نمودار','#10b981'],['road','🗺️','گام‌ها','#f59e0b'],['food','🍽️','غذا','#fb7185'],['act','🌬️','تنفس روزانه','#ec4899'],['cmp','📊','مقایسه','#06b6d4'],['chal','🏆','چالش','#16a34a'],['learn','📚','آموزش','#3b82f6'],['prof','👤','پروفایل','#a855f7']];
 if(U().role=='admin')t.push(['admin','🛡️','مدیریت'+pendN(),'#4a2040']);return t}
 function setAv(){const a=S_().avatar;$('#hav').innerHTML=a.t=='i'?`<img src="${a.v}">`:a.v}
 function render(){
@@ -1460,13 +1460,17 @@ const m=data.meals[selDate]??={};(m[i]??=[]).push({name:f[1],k:v.total,e:FOOD_GR
 function custom(i){const n=prompt('نام غذا');const k=+prompt('کالری هر واحد');if(!k)return;const m=S_().meals[selDate]=S_().meals[selDate]||{};(m[i]=m[i]||[]).push({name:n||'غذا',k,e:'🍽️',n:1});saveDB();$('#mod').innerHTML='';render()}
 function chN(i,j,d){const f=S_().meals[selDate][i][j];f.n=Math.max(.5,f.n+d);saveDB();render()}
 function delF(i,j){S_().meals[selDate][i].splice(j,1);saveDB();render()}
-function act(){const a=S_().act[selDate]||{};
-return `<div class="card"><h3>🏃‍♀️ تحرک، خواب و آب</h3>${datePicker('ad',selDate)}<button class="g" onclick="selDate=getDate('ad');render()">نمایش این روز</button><b>${jf(selDate)}</b>
-<label>👣 تعداد قدم</label><input id="st" type="number" value="${a.steps||''}"><label>🏋️ دقیقه ورزش</label><input id="mn" type="number" value="${a.min||''}">
-<label>😴 ساعت خواب</label><input id="sl" type="number" step="0.5" value="${a.sleep||''}"><label>💧 لیوان آب</label><input id="wa" type="number" value="${a.water||''}">
-<button class="s" onclick="saveA()">ذخیره</button>
-<div class="grid" style="margin-top:8px"><div class="stat c6">کالری سوخته (تخمین)<b>${FA(burn(selDate))}</b></div><div class="stat c5">آب<b>${FA(a.water||0)} / ۸</b></div></div></div>`}
-function saveA(){S_().act[selDate]={steps:+$('#st').value,min:+$('#mn').value,sleep:+$('#sl').value,water:+$('#wa').value};saveDB();render()}
+function dailyGoals(d){const weights=S_().w||{},last=Object.keys(weights).sort().reverse().find(day=>day<=d&&Number(weights[day])>0);const kg=Number(last?weights[last]:P()?.w0)||0;return {breath:kg,water:kg/10,cc:kg*20};}
+function act(){const a=S_().act[selDate]||{},g=dailyGoals(selDate),done=g.breath>0&&(a.breath||0)>=g.breath;
+return `<div class="card"><h3>🌬️ تنفس روزانه</h3>${datePicker('ad',selDate)}<button class="g" onclick="selDate=getDate('ad');render()">نمایش این روز</button><b>${jf(selDate)}</b>
+<form onsubmit="event.preventDefault();saveA()"><label for="br">مدت تمرین تنفس (دقیقه)</label><input id="br" type="number" min="0" step="any" value="${Number(a.breath)||''}">
+<div class="stat c6">${done?'✅ هدف تنفس این روز تکمیل شد':'هدف تنفس این روز هنوز تکمیل نشده'}<b>${R2(a.breath||0)} / ${R2(g.breath)} دقیقه</b><small>هدف برنامه: یک دقیقه به‌ازای هر کیلوگرم وزن. این فرمول توصیهٔ پزشکی نیست؛ تمرین را آرام انجام دهید و نفس را به زور حبس نکنید.</small></div>
+<label for="wa">💧 آب مصرفی (هر لیوان ۲۰۰ سی‌سی)</label><input id="wa" type="number" min="0" step="any" value="${Number(a.water)||''}">
+<div class="stat c5">هدف آب روزانه<b>${R2(a.water||0)} / ${R2(g.water)} لیوان</b><small>هدف: ${R2(g.cc)} سی‌سی · اگر محدودیت پزشکی مصرف مایعات دارید، مطابق توصیهٔ پزشک عمل کنید.</small></div>
+<label for="st">👣 تعداد قدم</label><input id="st" type="number" min="0" value="${Number(a.steps)||''}">
+<label for="sl">😴 ساعت خواب</label><input id="sl" type="number" min="0" max="24" step="any" value="${Number(a.sleep)||''}">
+<button class="s" type="submit">ذخیره</button></form></div>`}
+function saveA(){const read=id=>Number($('#'+id).value),a={steps:read('st'),breath:read('br'),sleep:read('sl'),water:read('wa')};if(Object.values(a).some(n=>!Number.isFinite(n)||n<0)||a.sleep>24)return;S_().act[selDate]={...S_().act[selDate],...a};saveDB();render()}
 function cmp(){const t=todayISO(),n=dn(t),days=[...Array(7)].map((_,i)=>fromDn(n-i)),A=S_().act;
 const avg=f=>{const v=days.slice(1).map(f).filter(x=>x>0);return v.length?v.reduce((a,b)=>a+b)/v.length:0};
 const rows=[['🔥 کالری مصرفی',d=>mealCal(d),'#f59e0b'],['🏃‍♀️ کالری سوخته',burn,'#10b981'],['👣 قدم',d=>(A[d]||{}).steps||0,'#60a5fa'],['😴 خواب',d=>(A[d]||{}).sleep||0,'#a855f7'],['💧 آب',d=>(A[d]||{}).water||0,'#22d3ee']];
@@ -1505,13 +1509,35 @@ function admin(){if(U().role!='admin')return'';
 if(!window.admLoaded){window.admLoaded=1;FB.list().then(l=>{ADM=l;render()});}
 const us=ADM;
 return pendCard()+`<div class="card"><h3>🛡️ مدیریت کاربران (${FA(us.length)})</h3><button class="g" onclick="window.admLoaded=0;render()">🔄 بازخوانی</button><table><tr><th>کاربر</th><th>پلن</th><th>وضعیت</th><th></th></tr>
-${us.map(([id,x])=>{const self=id==me;return `<tr><td>${x.username}${self?' 👑':''}<br><small>${x.created?jf(x.created):''}</small></td>
+${us.map(([id,x],idx)=>{const self=id==me;return `<tr><td>${foodEsc(x.username)}${self?' 👑':''}<br><small>${x.created?foodEsc(jf(x.created)):''}</small></td>
 <td><select style="padding:4px;margin:0" onchange="FB.save('${id}',{plan:this.value})">${BILLING.plans.map(p=>`<option value=${p.id} ${x.plan==p.id?'selected':''}>${p.name}</option>`).join('')}</select></td>
 <td>${x.banned?'<span class="tag" style="background:#e11d48">مسدود</span>':x.status=='pending'?'<span class="tag" style="background:#f59e0b">در انتظار</span>':x.status=='rejected'?'<span class="tag" style="background:#6b7280">ردشده</span>':'<span class="tag" style="background:#10b981">فعال</span>'}</td>
-<td>${self?'':`<button class="sm ${x.banned?'s':'d'}" onclick="ban('${id}',${!x.banned})">${x.banned?'آزاد':'Ban'}</button> <button class="sm d" onclick="delU('${id}')">حذف</button>`}</td></tr>`}).join('')}</table></div>`}
+<td><button class="sm g" onclick="userReport(${idx})">گزارش کاربر</button> ${self?'':`<button class="sm ${x.banned?'s':'d'}" onclick="ban('${id}',${!x.banned})">${x.banned?'آزاد':'Ban'}</button> <button class="sm d" onclick="delU('${id}')">حذف</button>`}</td></tr>`}).join('')}</table></div>`}
+function reportContent(id,x){const d=x.data||{},p=d.profile||{},esc=foodEsc;
+const val=v=>esc(v==null||v===''?'—':typeof v==='number'?FA(v):v);
+const date=v=>v?val(/^\d{4}-\d{2}-\d{2}$/.test(v)?jf(v):v):'—';
+const pairs=entries=>`<dl>${entries.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+const tabular=(headers,rows)=>rows.length?`<div style="overflow-x:auto"><table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<p>داده‌ای ثبت نشده است.</p>';
+const dates=o=>Object.keys(o||{}).sort().reverse(),w=dates(d.w),a=dates(d.act),m=dates(d.meals);
+const mealRows=m.flatMap(day=>Object.entries(d.meals[day]||{}).flatMap(([slot,items])=>Array.isArray(items)?items.filter(Boolean).map(f=>{const n=Number(f.n??1),k=Number(f.k);return [date(day),val(MEALS[slot]?.[1]??slot),val(f.name),val(f.qty==null?n:Math.round(f.qty*n*100)/100),val(f.unit??'سهم'),val(Number.isFinite(k*n)?Math.round(k*n*100)/100:null)];}):[]));
+const pics=[...(Array.isArray(d.photos)?d.photos:[]),...(d.avatar?.t==='i'?[d.avatar.v]:[])].filter(v=>typeof v==='string'&&/^data:image\/(?:jpe?g|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(v));
+return `<h2>گزارش کاربر: ${val(x.username)}</h2><h3>حساب و پروفایل</h3>${pairs([['شناسه حساب',val(id)],['نام کاربری',val(x.username)],['نام',val(p.name)],['عضویت',date(x.created)],['وضعیت',val(x.banned?'مسدود':({approved:'تأییدشده',pending:'در انتظار',rejected:'ردشده'}[x.status]??x.status))],['پلن',val(BILLING.plans.find(y=>y.id===x.plan)?.name??x.plan)],['یادداشت',val(x.note)],['سن',val(p.age)],['جنسیت',val(({m:'مرد',f:'زن',male:'مرد',female:'زن'})[p.sex]??p.sex)],['قد (سانتی‌متر)',val(p.h)],['شروع برنامه',date(p.start)],['وزن اولیه (کیلوگرم)',val(p.w0)],['هدف وزن (کیلوگرم)',val(p.target)],['BMI هدف',val(p.bmiT)],['ضریب فعالیت',val(p.af)]])}
+<h3>سوابق وزن</h3>${tabular(['تاریخ','وزن (کیلوگرم)'],w.map(day=>[date(day),val(d.w[day])]))}
+<h3>سوابق وعده‌ها</h3>${tabular(['تاریخ','وعده','خوراکی','مقدار','واحد','کالری'],mealRows)}
+<h3>سوابق تنفس، فعالیت، خواب و آب</h3>${tabular(['تاریخ','تنفس (دقیقه)','قدم','ورزش پیشین (دقیقه)','خواب (ساعت)','آب (لیوان)'],a.map(day=>{const y=d.act[day]||{};return [date(day),val(y.breath),val(y.steps),val(y.min),val(y.sleep),val(y.water)];}))}
+<h3>تصاویر ثبت‌شده</h3>${pics.length?[...new Set(pics)].map(src=>`<img src="${esc(src)}" alt="تصویر ثبت‌شدهٔ کاربر" loading="lazy" style="max-width:160px;max-height:180px;margin:4px">`).join(''):'<p>تصویری برای نمایش وجود ندارد.</p>'}`;}
+async function userReport(idx){const id=ADM[idx]?.[0],actor=me,host=$('#mod');if(!id||!actor||U()?.role!=='admin')return;
+host.innerHTML='<div class="modal"><div>در حال دریافت گزارش… <button class="g" onclick="this.closest(\'.modal\').remove()">بستن</button></div></div>';const panel=host.firstElementChild;
+const active=()=>me===actor&&U()?.role==='admin'&&tab==='admin'&&panel.isConnected;
+const allowed=async()=>active()&&await FB.isAdmin(actor)&&active();
+try{if(!await allowed()){if(active())throw Error();return;}const x=await FB.get(id);if(!active())return;if(!x)throw Error();
+const body=reportContent(id,x);panel.innerHTML=`<div><p><small>این گزارش شامل اطلاعات شخصی است. فایل را فقط با افراد مجاز به اشتراک بگذارید.</small></p><div class="row"><button type="button" data-report="html">دانلود نسخهٔ قابل چاپ</button><button type="button" data-report="json">دانلود داده‌های کامل حساب</button><button class="g" type="button" onclick="this.closest('.modal').remove()">بستن</button></div>${body}</div>`;
+for(const b of panel.querySelectorAll('[data-report]'))b.onclick=async()=>{if(!await allowed()){panel.remove();return;}const json=b.dataset.report==='json';const payload=json?JSON.stringify({uid:id,exportedAt:new Date().toISOString(),document:x},null,2):`<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>گزارش کاربر</title><style>body{font:15px sans-serif;margin:24px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #aaa;padding:6px;text-align:right}dl div{display:flex;gap:12px}dt{font-weight:bold}dd{margin:0}tr{break-inside:avoid}</style><body>${body}</body></html>`;const url=URL.createObjectURL(new Blob([payload],{type:json?'application/json':'text/html;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download=`user-report-${id.replace(/[^a-z0-9_-]/gi,'_')}.${json?'json':'html'}`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+}catch(e){if(active())panel.innerHTML='<div>گزارش قابل دریافت نیست. دسترسی مدیر در Firestore و اتصال را بررسی کنید. <button class="g" onclick="this.closest(\'.modal\').remove()">بستن</button></div>';}}
+
 async function ban(id,v){await FB.save(id,{banned:v});window.admLoaded=0;render()}
 async function delU(id){if(confirm('حذف اطلاعات این کاربر؟')){await FB.del(id);window.admLoaded=0;render()}}
-(async()=>{render();FB=await FBready;FB.onAuth(async u=>{curUid=u&&u.uid;if(window.regBusy)return;
+(async()=>{render();FB=await FBready;FB.onAuth(async u=>{const next=u&&u.uid;if(curUid!==next){$('#mod').innerHTML='';ADM=[];window.admLoaded=0;}curUid=next;if(window.regBusy)return;
  if(u){const d=await loadUser(u.uid).catch(()=>null);if(!d){await FB.logout();me=null}}else{me=null}
  ready=true;render()})})();
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
@@ -1541,19 +1567,21 @@ const app=$('#app');new MutationObserver(()=>{if(app.children.length==1&&/در �
 </script><script>
 (()=>{
 /* ===== امکانات جدید: چالش هفتگی، نشان و سطح، آموزش، یادآور ===== */
-const dayHas=d=>{const s=S_(),a=s.act[d]||{};return !!(s.w[d]||mealCal(d)>0||a.steps||a.min||a.water||a.sleep)};
+const dayHas=d=>{const s=S_(),a=s.act[d]||{};return !!(s.w[d]||mealCal(d)>0||a.steps||a.min||a.breath||a.water||a.sleep)};
 const allDays=()=>{const s=S_();return[...new Set([...Object.keys(s.w),...Object.keys(s.meals),...Object.keys(s.act)])].sort()};
 const A_=d=>S_().act[d]||{};
 /* امتیاز: هر روز ثبت‌شده طبق فعالیت‌ها امتیاز می‌دهد */
-function pts(){const s=S_();let p=0;allDays().forEach(d=>{const a=A_(d);if(a.water>=8)p+=5;if(a.steps>=6000)p+=5;if(a.min>=30)p+=10;if(mealCal(d)>0)p+=5;if(a.sleep>=7)p+=3;if(s.w[d])p+=10});return p}
+const meetsWater=d=>{const g=dailyGoals(d).water;return g>0&&Number(A_(d).water)>=g;};
+const meetsBreath=d=>{const g=dailyGoals(d).breath;return g>0&&Number(A_(d).breath)>=g;};
+function pts(){const s=S_();let p=0;allDays().forEach(d=>{const a=A_(d);if(meetsWater(d))p+=5;if(a.steps>=6000)p+=5;if(meetsBreath(d)||a.min>=30)p+=10;if(mealCal(d)>0)p+=5;if(a.sleep>=7)p+=3;if(s.w[d])p+=10});return p}
 function streak(){let d=dn(todayISO()),n=0;if(!dayHas(fromDn(d)))d--;while(dayHas(fromDn(d))){n++;d--}return n}
 function maxStreak(){let m=0,c=0,pv=null;allDays().filter(dayHas).forEach(d=>{const x=dn(d);c=(pv!==null&&x-pv==1)?c+1:1;pv=x;m=Math.max(m,c)});return m}
 const LV=['نوآموز','کوشا','پیگیر','قهرمان','ستاره','افسانه'];
 const lvl=p=>{const l=Math.min(5,Math.floor(Math.sqrt(p/25))),lo=25*l*l,hi=25*(l+1)*(l+1);return{l,name:LV[l],pct:l==5?100:(p-lo)/(hi-lo)*100,next:hi-p}};
 function badges(){const p=P(),w=curW(),lost=p.w0-w,t=targetW(),tot=p.w0-t,days=allDays(),ms=maxStreak();
-const cnt=f=>days.filter(d=>f(A_(d))).length,mins=days.reduce((a,d)=>a+(A_(d).min||0),0);
+const cnt=f=>days.filter(d=>f(A_(d))).length,mins=days.reduce((a,d)=>a+(Number(A_(d).breath)||0),0);
 return[['🌱','شروع مسیر',1],['⚖️','دومین وزن‌کشی',dates().length>=2],['🔥','۷ روز پیاپی',ms>=7],['🏅','۳۰ روز پیاپی',ms>=30],
-['💧','استاد آب',cnt(a=>a.water>=8)>=10],['👟','پیاده‌روی',cnt(a=>a.steps>=6000)>=10],['💪','۵۰۰ دقیقه ورزش',mins>=500],['😴','خواب خوب',cnt(a=>a.sleep>=7)>=10],
+['💧','استاد آب',days.filter(meetsWater).length>=10],['👟','پیاده‌روی',cnt(a=>a.steps>=6000)>=10],['🌬️','۵۰۰ دقیقه تنفس',mins>=500],['😴','خواب خوب',cnt(a=>a.sleep>=7)>=10],
 ['🥗','ثبت غذا',days.filter(d=>mealCal(d)>0).length>=10],['📉','۱ کیلو کمتر',lost>=1],['🎯','۵ کیلو کمتر',lost>=5],['🏆','۱۰ کیلو کمتر',lost>=10],['🌟','نیمه راه',tot>0&&lost>=tot/2],['👑','رسیدن به هدف',tot>0&&w<=t]]}
 function toast(m){const e=document.createElement('div');e.className='toast';e.textContent=m;document.body.append(e);setTimeout(()=>e.remove(),4200)}
 function lvCard(){const p=pts(),L=lvl(p),b=badges(),n=b.filter(x=>x[2]).length,s=S_();
@@ -1563,7 +1591,7 @@ return `<div class="card"><div class="row"><div><b>سطح ${FA(L.l+1)}: ${LV[L.l
 /* چالش هفتگی (هفته از شنبه شروع می‌شود) */
 const wkStart=()=>{const t=dn(todayISO());return t-((new Date(t*864e5).getUTCDay()+1)%7)};
 function weekChal(){const s=S_(),a0=wkStart(),ds=[...Array(7)].map((_,i)=>fromDn(a0+i)),c=f=>ds.filter(f).length;
-return[['💧','۸ لیوان آب در روز',c(d=>A_(d).water>=8),5,'روز'],['👟','حداقل ۶۰۰۰ قدم در روز',c(d=>A_(d).steps>=6000),4,'روز'],['💪','ورزش هفتگی',ds.reduce((x,d)=>x+(A_(d).min||0),0),150,'دقیقه'],
+return[['💧','رسیدن به هدف آب روزانه',c(meetsWater),5,'روز'],['👟','حداقل ۶۰۰۰ قدم در روز',c(d=>A_(d).steps>=6000),4,'روز'],['🌬️','رسیدن به هدف تنفس روزانه',c(meetsBreath),7,'روز'],
 ['🥗','ثبت غذای روزانه',c(d=>mealCal(d)>0),5,'روز'],['😴','خواب حداقل ۷ ساعت',c(d=>A_(d).sleep>=7),5,'شب'],['⚖️','وزن‌کشی این هفته',c(d=>s.w[d]),1,'بار']]}
 function chal(){const ch=weekChal(),done=ch.filter(x=>x[2]>=x[3]).length,left=7-(dn(todayISO())-wkStart());
 return lvCard()+`<div class="card"><h3>🏆 چالش‌های این هفته</h3><small>${FA(left)} روز تا پایان هفته · ${FA(done)} از ${FA(ch.length)} کامل شد</small>
