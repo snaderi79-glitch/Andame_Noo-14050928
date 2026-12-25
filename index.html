@@ -220,7 +220,8 @@ async function loadUser(uid){let d=await FB.get(uid);if(!d)return null;d.role=(a
 async function doRegister(){const u=$('#un').value.trim().toLowerCase(),p=$('#pw').value;
 if(!/^[a-z0-9_]{3,20}$/.test(u))return alert('نام کاربری: ۳ تا ۲۰ حرف انگلیسی، عدد یا _');
 if(p.length<6)return alert('رمز عبور حداقل ۶ کاراکتر');if($('#pw2').value!==p)return alert('تکرار رمز یکسان نیست');if(!$('#tc').checked)return alert('لطفاً تیک تایید درخواست عضویت را بزنید');
-try{window.regBusy=true;await FB.register(u,p,{username:u,banned:false,status:'pending',note:($('#nt')?$('#nt').value.trim().slice(0,80):''),created:todayISO(),data:emptyData()});window.regBusy=false;await loadUser((await FBuid()));render()}catch(e){window.regBusy=false;alert(errFa(e))}}
+if(window.regBusy)return;window.regBusy=true;
+try{const data={username:u,banned:false,status:'pending',note:$('#nt').value.trim().slice(0,80),created:todayISO(),registeredAt:Date.now(),data:emptyData()};const uid=await FB.register(u,p,data);DB.users[uid]={...data,role:'user'};me=uid;authMode='login';ready=true;render();}catch(e){alert(errFa(e));}finally{window.regBusy=false;}}
 let curUid=null;const FBuid=async()=>curUid;
 async function doLogin(){const u=$('#un').value.trim().toLowerCase(),p=$('#pw').value;
 try{await FB.login(u,p)}catch(e){return alert(errFa(e))}}
@@ -232,11 +233,11 @@ $('#app').innerHTML=`<section class="hero"><svg viewBox="0 0 100 100" fill="curr
 <h2>اندام نو</h2><p>گام‌به‌گام تا وزن دلخواه؛ با آموزش، پیگیری و انگیزه 💕</p>
 <div class="chips"><span>📈 پیگیری وزن</span><span>🏆 چالش هفتگی</span><span>📚 آموزش</span><span>🔔 یادآور</span></div></section>
 <div class="card auth"><div class="seg"><button class="${L?'on':''}" onclick="authMode='login';render()">ورود</button><button class="${L?'':'on'}" onclick="authMode='reg';render()">ثبت‌نام</button></div>
-<h3 style="margin-top:14px">${L?'🔐 خوش برگشتی!':'🌷 ساخت حساب رایگان'}</h3>
+<h3 style="margin-top:14px">${L?'🔐 خوش برگشتی!':'🌷 درخواست عضویت کلوب اندام نو'}</h3>
 <label class="fld"><span>👤</span><input id="un" placeholder="نام کاربری (انگلیسی)" autocapitalize="none" autocomplete="username" dir="ltr"></label>
 <label class="fld"><span>🔒</span><input id="pw" type="password" placeholder="رمز عبور" autocomplete="${L?'current-password':'new-password'}" dir="ltr"><button type="button" class="eye" aria-label="نمایش رمز" onclick="togPw()">👁️</button></label>
-${L?'':'<label class="fld"><span>🔁</span><input id="pw2" type="password" placeholder="تکرار رمز" autocomplete="new-password" dir="ltr"></label><label class="fld"><span>🪪</span><input id="nt" maxlength="80" placeholder="نام و توضیح کوتاه برای مدیر (اختیاری)"></label><label class="chk"><input type="checkbox" id="tc"> اطلاعات من صحیح است و درخواست عضویت را تایید می‌کنم؛ پس از تایید نهایی مدیر فعال می‌شود.</label><small>نام کاربری: ۳ تا ۲۰ حرف انگلیسی، عدد یا _ · رمز حداقل ۶ کاراکتر</small>'}
-<button class="cta" onclick="${L?'doLogin()':'doRegister()'}">${L?'ورود به برنامه':'ثبت‌نام رایگان 🚀'}</button>
+${L?'':'<label class="fld"><span>🔁</span><input id="pw2" type="password" placeholder="تکرار رمز" autocomplete="new-password" dir="ltr"></label><label class="fld"><span>🪪</span><input id="nt" maxlength="80" placeholder="نام و توضیح کوتاه برای مدیر (اختیاری)"></label><label class="chk"><input type="checkbox" id="tc"> اطلاعات من صحیح است. دسترسی پس از بررسی مدیر و ثبت واریز فعال می‌شود.</label><small>نام کاربری: ۳ تا ۲۰ حرف انگلیسی، عدد یا _ · رمز حداقل ۶ کاراکتر</small>'}
+<button class="cta" onclick="${L?'doLogin()':'doRegister()'}">${L?'ورود به برنامه':'ارسال درخواست ثبت‌نام'}</button>
 <p class="sw">${L?'حساب نداری؟ <a onclick="authMode=\'reg\';render()">ثبت‌نام کن</a>':'قبلاً ثبت‌نام کرده‌ای؟ <a onclick="authMode=\'login\';render()">وارد شو</a>'}</p></div>`;
 $('#app').onkeydown=e=>{if(e.key=='Enter'&&e.target.matches('#un,#pw,#pw2'))(authMode=='login'?doLogin:doRegister)()}}
 function togPw(){document.querySelectorAll('#pw,#pw2').forEach(i=>i.type=i.type=='password'?'text':'password')}
@@ -1380,7 +1381,7 @@ function render(){
 if(!ready){$('#app').innerHTML='<div class="card" style="text-align:center">⏳ در حال بارگذاری...</div>';return}
 if(!me||!DB.users[me])return authView()
 if(U().banned){$('#nav').innerHTML='';$('#app').innerHTML='<div class="card" style="text-align:center"><h3>⛔ حساب شما مسدود شده است</h3><button onclick="logout()">خروج</button></div>';return}
-if(U().status&&U().status!='approved'&&U().role!='admin')return pendingView();
+if(U().role!=='admin'&&U().status!=='approved')return pendingView();
 if(!baseComplete(P()))return onboard();
 if(U().role!=='admin'&&!clubActive(U()))return clubBlocked();
 if(U().role!=='admin'&&dailyGate())return;
@@ -1525,16 +1526,17 @@ try{S_().photos.push(c.toDataURL('image/jpeg',.78));saveDB();render()}catch(e){a
 function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S_())],{type:'application/json'}));a.download='andam-no-backup.json';a.click()}
 /* ===== مدیریت ===== */
 function admin(){if(U().role!='admin')return'';
-if(!window.admLoaded){window.admLoaded=1;FB.list().then(l=>{ADM=l;render()});}
+
 const us=ADM,at=Date.now(),exp=us.filter(([id,u])=>id!==me&&clubEnd(u)&&clubEnd(u)<=at).length,soon=us.filter(([id,u])=>id!==me&&clubEnd(u)>at&&clubEnd(u)-at<=72*HOUR_MS).length;
-return pendCard()+`<div class="card"><h3>🛡️ مدیریت کاربران (${FA(us.length)})</h3><p role="status">هشدار اشتراک: ${FA(soon)} حساب نزدیک پایان (تا ۷۲ ساعت) · ${FA(exp)} حساب منقضی</p><button class="g" onclick="window.admLoaded=0;render()">🔄 بازخوانی</button><table><tr><th>کاربر</th><th>اشتراک کلوب</th><th>وضعیت</th><th></th></tr>
+return pendCard()+`<div class="card"><h3>🛡️ مدیریت کاربران (${FA(us.length)})</h3><p role="status">هشدار اشتراک: ${FA(soon)} حساب نزدیک پایان (تا ۷۲ ساعت) · ${FA(exp)} حساب منقضی</p><button class="g" onclick="reloadAdmin()">🔄 بازخوانی</button><table><tr><th>کاربر</th><th>اشتراک کلوب</th><th>وضعیت</th><th></th></tr>
 ${us.map(([id,x],idx)=>{const self=id==me;return `<tr><td>${foodEsc(x.username)}${self?' 👑':''}<br><small>${x.created?foodEsc(jf(x.created)):''}</small></td>
 <td>${foodEsc(clubStatus(x))}<br><small>${foodEsc(clubTime(clubEnd(x)))}</small><br><button class="sm g" onclick="paymentForm(${idx})">ثبت واریز</button></td>
 <td>${x.banned?'<span class="tag" style="background:#e11d48">مسدود</span>':x.status=='pending'?'<span class="tag" style="background:#f59e0b">در انتظار</span>':x.status=='rejected'?'<span class="tag" style="background:#6b7280">ردشده</span>':'<span class="tag" style="background:#10b981">فعال</span>'}</td>
 <td><button class="sm g" onclick="userReport(${idx})">گزارش کاربر</button> ${self?'':`<button class="sm ${x.banned?'s':'d'}" onclick="ban('${id}',${!x.banned})">${x.banned?'آزاد':'Ban'}</button> <button class="sm d" onclick="delU('${id}')">حذف</button>`}</td></tr>`}).join('')}</table></div>`}
-function paymentForm(idx){const [id,x]=ADM[idx]||[];if(!id||U()?.role!=='admin')return;const dt=new Date(Date.now()+12600000).toISOString().slice(0,16);
-$('#mod').innerHTML=`<div class="modal"><div><h3>ثبت واریز: ${foodEsc(x.username)}</h3><form data-uid="${foodEsc(id)}" onsubmit="savePayment(event,this.dataset.uid)"><label for="clubPaid">تاریخ و ساعت واریز (میلادی، به وقت تهران)</label><input id="clubPaid" type="datetime-local" value="${dt}" required><label for="clubTrack">شمارهٔ پیگیری</label><input id="clubTrack" maxlength="80" required><p>اعتبار از زمان واریز: ۷۲۰ ساعت.</p><button type="submit">ثبت واریز</button> <button class="g" type="button" onclick="this.closest('.modal').remove()">بستن</button></form></div></div>`;}
-async function savePayment(e,id){e.preventDefault();const actor=me,tracking=$('#clubTrack').value.trim(),paidAt=Date.parse($('#clubPaid').value+'+03:30');if(!id||U()?.role!=='admin'||!tracking||!Number.isFinite(paidAt)||paidAt>Date.now()+60000)return alert('تاریخ، ساعت یا شمارهٔ پیگیری معتبر نیست.');try{if(!await FB.isAdmin(actor)||me!==actor)return;await FB.save(id,{clubPayment:{paidAt,tracking,recordedBy:actor,recordedAt:Date.now()}});if(me!==actor)return;if(id===me)U().clubPayment={paidAt,tracking};$('#mod').innerHTML='';window.admLoaded=0;render();}catch(e){alert(errFa(e));}}
+function paymentForm(idx){const [id,x]=ADM[idx]||[];if(!id||U()?.role!=='admin'||x.status==='rejected')return;const approve=x.status!=='approved',dt=new Date(Date.now()+12600000).toISOString().slice(0,16);
+$('#mod').innerHTML=`<div class="modal"><div><h3>${approve?'تأیید عضویت و ثبت واریز':'ثبت واریز'}: ${foodEsc(x.username)}</h3><form data-uid="${foodEsc(id)}" data-approve="${approve}" onsubmit="savePayment(event,this.dataset.uid,this.dataset.approve==='true')"><label for="clubPaid">تاریخ و ساعت واریز (میلادی، به وقت تهران)</label><input id="clubPaid" type="datetime-local" value="${dt}" required><label for="clubTrack">شمارهٔ پیگیری</label><input id="clubTrack" maxlength="80" required><p>اعتبار از زمان واریز: ۷۲۰ ساعت.</p><button type="submit">${approve?'ثبت واریز و تأیید دسترسی':'ثبت واریز'}</button> <button class="g" type="button" onclick="this.closest('.modal').remove()">بستن</button></form></div></div>`;}
+async function savePayment(e,id,approve){e.preventDefault();const actor=me,tracking=$('#clubTrack').value.trim(),paidAt=Date.parse($('#clubPaid').value+'+03:30'),now=Date.now();if(!id||U()?.role!=='admin'||!tracking||!Number.isFinite(paidAt)||paidAt>now||paidAt+CLUB_HOURS*HOUR_MS<=now)return alert('شمارهٔ پیگیری و زمان واریز معتبر و در محدودهٔ اعتبار اشتراک را وارد کنید.');const button=e.submitter;if(button)button.disabled=true;
+try{if(!await FB.isAdmin(actor)||me!==actor)return;const x=await FB.get(id);if(me!==actor||!x)return;if(x.status==='rejected'||approve!==(x.status!=='approved'))return alert('وضعیت کاربر تغییر کرده است؛ فهرست را بازخوانی کنید.');const clubPayment={paidAt,tracking,recordedBy:actor,recordedAt:now};await FB.save(id,approve?{clubPayment,status:'approved',decidedAt:todayISO()}:{clubPayment});if(me!==actor)return;if(id===me)U().clubPayment=clubPayment;$('#mod').innerHTML='';toast(approve?'واریز ثبت و عضویت تأیید شد.':'واریز ثبت شد.');reloadAdmin();}catch(e){alert(errFa(e));}finally{if(button)button.disabled=false;}}
 const reportCSS=`body{font:15px system-ui,sans-serif;margin:24px;color:#182233}table{border-collapse:collapse;width:100%}th,td{border:1px solid #aaa;padding:6px;text-align:right}dl div{display:flex;gap:12px}dt{font-weight:bold}dd{margin:0}.rp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.rp-card,.rp-chart{border:1px solid #aab4c4;border-radius:12px;padding:10px;break-inside:avoid}.rp-chart svg{display:block;width:100%;height:auto}.rp-head{display:flex;align-items:center;gap:14px}.rp-photo{width:76px;height:76px;object-fit:cover;border-radius:50%}tr{break-inside:avoid}thead{display:table-header-group}@media print{body{margin:0}@page{margin:14mm}.rp-grid{grid-template-columns:repeat(2,1fr)}}`;
 function reportDoc(body){return `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>گزارش کاربر</title><style>${reportCSS}</style><body>${body}</body></html>`;}
 function reportPlot(title,values){const v=values.filter(([d,n])=>typeof n==='number'&&Number.isFinite(n));if(!v.length)return '';const lo=Math.min(...v.map(x=>x[1])),hi=Math.max(...v.map(x=>x[1])),span=hi-lo||1,pts=v.map((x,i)=>[v.length===1?160:20+280*i/(v.length-1),hi===lo?58:94-72*(x[1]-lo)/span]);return `<div class="rp-chart"><b>${title}</b><svg viewBox="0 0 320 108" role="img" aria-label="${title}"><path d="M20 94H300M20 58H300M20 22H300" stroke="#aab4c4" fill="none"/><polyline points="${pts.map(p=>p.join(',')).join(' ')}" stroke="#8b36a2" stroke-width="3" fill="none"/>${pts.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.5" fill="#8b36a2"/>`).join('')}</svg><small>${foodEsc(jf(v[0][0]))} تا ${foodEsc(jf(v.at(-1)[0]))} · بازهٔ مقادیر ${R2(lo)} تا ${R2(hi)}</small></div>`;}
@@ -1652,24 +1654,23 @@ Object.assign(window,{chal,learn,lvCard,remCard,lf,publishLesson,toast});
 </script><script>
 /* ===== تایید ثبت‌نام توسط مدیر ===== */
 (()=>{
-const pend=()=>ADM.filter(x=>x[1].status=='pending');
+const pend=()=>ADM.filter(x=>x[1].status!=='approved'&&x[1].status!=='rejected');
 const pendN=()=>{const n=pend().length;return n?' ('+FA(n)+')':''};
 function pendingView(){const st=U().status;$('#nav').innerHTML='';$('#today').textContent=st=='rejected'?'درخواست رد شد':'در انتظار تایید';
 $('#app').innerHTML=`<div class="card" style="text-align:center"><div style="font-size:54px">${st=='rejected'?'🚫':'⏳'}</div>
-<h3>${st=='rejected'?'درخواست عضویت تایید نشد':'درخواست شما ثبت شد'}</h3>
-<p>${st=='rejected'?'مدیر درخواست شما را تایید نکرده است. برای پیگیری با پشتیبانی تماس بگیرید.':'مدیر پس از بررسی، عضویت شما را تایید نهایی می‌کند. پس از آن می‌توانید وارد برنامه شوید.'}</p>
-<div class="msg" style="--c:#f59e0b;text-align:right"><small>نام کاربری: <b dir="ltr">${U().username}</b>${U().note?'<br>توضیح شما: '+U().note.replace(/</g,'&lt;'):''}</small></div>
+<h3>${st=='rejected'?'درخواست عضویت تایید نشد':'منتظر تأیید مدیر'}</h3>
+<p>${st=='rejected'?'مدیر درخواست شما را تایید نکرده است. برای پیگیری با پشتیبانی تماس بگیرید.':'درخواست ثبت‌نام شما ثبت شده است. تا زمانی که مدیر عضویت را تأیید و واریز را ثبت نکند، دسترسی به برنامه فعال نمی‌شود.'}</p>
+<div class="msg" style="--c:#f59e0b;text-align:right"><small>نام کاربری: <b dir="ltr">${foodEsc(U().username)}</b>${U().note?'<br>توضیح شما: '+foodEsc(U().note):''}</small></div>
 <button onclick="recheck()">🔄 بررسی وضعیت</button><button class="g" onclick="logout()">خروج</button></div>`}
-async function recheck(){try{await loadUser(me)}catch(e){}render()}
+async function recheck(){if(me)await refreshClub();}
 function pendCard(){const l=pend();if(!l.length)return'';
-return `<div class="card" style="border:2px solid #f59e0b"><h3>📩 درخواست‌های ثبت‌نام (${FA(l.length)})</h3><small>پس از بررسی، تایید نهایی را بزنید.</small>
-${l.map(([id,x])=>`<div class="msg" style="--c:#f59e0b"><b dir="ltr">${x.username}</b> <small>· ${x.created?jf(x.created):''}</small>${x.note?'<br><small>'+String(x.note).replace(/</g,'&lt;')+'</small>':''}
-<div class="row" style="margin-top:6px"><button class="s sm" onclick="approveU('${id}')">✅ تایید نهایی</button><button class="d sm" onclick="rejectU('${id}')">رد</button></div></div>`).join('')}</div>`}
-async function setSt(id,st,msg){try{await FB.save(id,{status:st,decidedAt:todayISO()});window.admLoaded=0;render();if(msg)toast(msg)}catch(e){alert(errFa(e))}}
-const approveU=id=>{const u=(ADM.find(x=>x[0]==id)||[0,{}])[1].username;if(confirm(`تایید نهایی عضویت «${u}»؟`))setSt(id,'approved','✅ عضویت تایید شد')};
-const rejectU=id=>{if(confirm('این درخواست رد شود؟'))setSt(id,'rejected')};
-function admBoot(){if(U().role=='admin'&&!window.admLoaded){window.admLoaded=1;FB.list().then(l=>{ADM=l;render()}).catch(()=>{})}}
-Object.assign(window,{pendingView,recheck,pendCard,approveU,rejectU,admBoot,pendN});
+return `<div class="card" style="border:2px solid #f59e0b"><h3>📩 درخواست‌های ثبت‌نام (${FA(l.length)})</h3><small>برای فعال‌سازی، اطلاعات واریز را ثبت و درخواست را تأیید کنید.</small>
+${l.map(([id,x])=>{const idx=ADM.findIndex(([uid])=>uid===id);return `<div class="msg" style="--c:#f59e0b"><b dir="ltr">${foodEsc(x.username)}</b> <small>· ${foodEsc(x.registeredAt?clubTime(x.registeredAt):x.created?jf(x.created):'')}</small><br><small>شناسه: ${foodEsc(id)}</small>${x.note?'<br><small>'+foodEsc(x.note)+'</small>':''}
+<div class="row" style="margin-top:6px"><button class="s sm" onclick="paymentForm(${idx})">ثبت واریز و تأیید</button><button class="d sm" onclick="rejectU(${idx})">رد</button></div></div>`;}).join('')}</div>`;}
+async function rejectU(idx){const actor=me,id=ADM[idx]?.[0];if(!id||U()?.role!=='admin'||!confirm('این درخواست رد شود؟'))return;try{if(!await FB.isAdmin(actor)||me!==actor)return;await FB.save(id,{status:'rejected',decidedAt:todayISO()});if(me===actor)reloadAdmin();}catch(e){alert(errFa(e));}}
+async function reloadAdmin(show=true){const actor=me;if(U()?.role!=='admin')return;window.admLoaded=1;try{const list=await FB.list();if(me!==actor||U()?.role!=='admin')return;ADM=list;render();}catch(e){if(show&&me===actor)alert('بازخوانی کاربران ممکن نشد: '+errFa(e));}}
+function admBoot(){if(U()?.role==='admin'&&!window.admLoaded)reloadAdmin(false);}
+Object.assign(window,{pendingView,recheck,pendCard,rejectU,admBoot,pendN,reloadAdmin});
 })();
 </script><script>
 /* ===== نوار پایین ساده‌تر + منوی «بیشتر» + کارت حساب (UID) ===== */
