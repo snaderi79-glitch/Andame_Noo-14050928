@@ -1,17 +1,20 @@
 rules_version = '2';
 service cloud.firestore {
- match /databases/{database}/documents {
-  function signedIn(){ return request.auth != null; }
-  function owner(uid){return signedIn() && request.auth.uid == uid;}
-  function admin(){return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));}
-  function active(u){return u.status == 'approved' && u.banned == false && u.clubPayment.paidAt is int && u.clubPayment.paidAt <= request.time.toMillis() && u.clubPayment.paidAt + 2592000000 > request.time.toMillis();}
-  match /admins/{uid}{allow get: if owner(uid); allow list, write: if false;}
-  match /users/{uid}{
-   allow get: if owner(uid) || admin();
-   allow list, delete: if admin();
-   allow create: if owner(uid) && request.resource.data.keys().hasOnly(['username','banned','status','note','created','registeredAt','data']) && request.resource.data.status == 'pending' && request.resource.data.banned == false && request.resource.data.username is string && request.resource.data.username.matches('^[a-z0-9_]{3,20}$') && request.auth.token.email == request.resource.data.username + '@andamno.app';
-   allow update: if admin() || (owner(uid) && active(resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['data']));
+  match /databases/{db}/documents {
+    function isAdmin() { return exists(/databases/$(db)/documents/admins/$(request.auth.uid)); }
+    match /admins/{uid} {
+      allow read: if request.auth.uid == uid;
+      allow write: if false;          // فقط از طریق Console
+    }
+    match /users/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow create: if request.auth.uid == uid
+        && request.resource.data.banned == false && request.resource.data.plan == 'free';
+      allow update: if isAdmin() || (request.auth.uid == uid
+        && resource.data.banned == false
+        && request.resource.data.banned == false
+        && request.resource.data.plan == resource.data.plan);
+      allow delete: if isAdmin();
+    }
   }
-  match /lessons/{id}{allow read: if admin() || (signedIn() && active(get(/databases/$(database)/documents/users/$(request.auth.uid)).data)); allow write: if admin();}
- }
 }
