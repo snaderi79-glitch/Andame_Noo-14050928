@@ -5,7 +5,7 @@
 <meta name="description" content="اندام نو؛ همراه شما از گام نخست تا رسیدن به وزن دلخواه، با آموزش، پیگیری و انگیزه.">
 <meta property="og:title" content="اندام نو"><meta property="og:description" content="همراه شما تا رسیدن به وزن دلخواه"><meta property="og:type" content="website"><meta property="og:locale" content="fa_IR"><meta property="og:image" content="icon.svg">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-<script>try{var t=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}catch(e){}</script><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg">
 <title>اندام نو</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
@@ -144,6 +144,22 @@ nav{overflow:visible}nav a{position:relative}.dot{position:absolute;top:2px;righ
 .mg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px}
 .mi{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--soft);color:var(--ink);box-shadow:none;padding:14px 4px;border:2px solid transparent;font-size:13px}
 .mi span{font-size:28px}.mi.on{border-color:var(--c);background:var(--card)}
+
+[data-theme=dark]{--bg:#151b22;--ink:#eef5f5;--glass:#1c2630f5;--card:#222d37f5;--line:#415361;--soft:#283641;--fld:#1a242e;--p:#71ead9;--a:#135a55;--b:#08665f;--glow:#134e4a}
+[data-theme=ocean]{--bg:#eaf6ff;--ink:#153044;--card:#fff;--glass:#eff9fff5;--line:#c6deed;--soft:#e6f4fc;--fld:#fff;--p:#075985;--a:#075985;--b:#146792;--glow:#7dd3fc}
+[data-theme=forest]{--bg:#eef7ed;--ink:#203629;--card:#fbfefa;--glass:#f4fbf2f5;--line:#cadfc9;--soft:#e7f3e5;--fld:#fff;--p:#245c3b;--a:#245c3b;--b:#346b47;--glow:#a7d5a6}
+[data-theme=sand]{--bg:#faf0df;--ink:#472b22;--card:#fffbf3;--glass:#fff7eaf5;--line:#ead4ba;--soft:#f9ead4;--fld:#fffdf8;--p:#923f2c;--a:#923f2c;--b:#974932;--glow:#f3b695}
+:where([data-theme]:not([data-theme=light])) body{background:radial-gradient(ellipse at top right,var(--glow),transparent 48%),var(--bg)}
+[data-theme=dark] body{background:radial-gradient(ellipse at top right,var(--glow),transparent 48%),var(--bg)}
+:where([data-theme]:not([data-theme=light])) body::before,:where([data-theme]:not([data-theme=light])) body::after{background:var(--glow)}
+:where([data-theme]:not([data-theme=light])) header,:where([data-theme]:not([data-theme=light])) button:not(.g,.s,.d,.mi,.theme-choice,.eye),:where([data-theme]:not([data-theme=light])) .seg button.on{background:linear-gradient(135deg,var(--a),var(--b))}
+[data-theme]:not([data-theme=light]) nav a:not(.on),[data-theme=dark] button.g,[data-theme=dark] .seg button:not(.on){color:var(--ink)}
+[data-theme=dark] .stat{color:#222}
+.theme-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}
+button.theme-choice{margin:0;display:flex;align-items:center;gap:6px;justify-content:flex-start;background:var(--soft);color:var(--ink);border:2px solid var(--line);box-shadow:none;text-align:right}
+button.theme-choice[aria-pressed=true]{border-color:var(--p)}
+.theme-swatch{width:24px;height:24px;flex:none;border:1px solid var(--line);border-radius:50%}
+.theme-check{margin-inline-start:auto;visibility:hidden}.theme-choice[aria-pressed=true] .theme-check{visibility:visible}
 </style></head><body>
 <div id="splash" aria-hidden="true"><svg viewBox="0 0 100 100" fill="none"><circle cx="50" cy="26" r="7"/><path d="M50 35C37 38 41 52 45 58C39 70 39 78 37 86L63 86C61 78 61 70 55 58C59 52 63 38 50 35Z"/></svg></div>
 <div id="wm"><svg viewBox="0 0 100 100" fill="currentColor"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="50" cy="26" r="7"/><path d="M50 35C37 38 41 52 45 58C39 70 39 78 37 86L63 86C61 78 61 70 55 58C59 52 63 38 50 35Z"/><path d="M68 40c10-2 14 6 8 12-6-2-9-6-8-12Z" opacity=".7"/></svg><b>اندام نو</b></div>
@@ -1390,6 +1406,7 @@ function tabs(){const t=[['home','🏠','خانه','#d946a8'],['weight','⚖️'
 if(U().role=='admin')t.push(['admin','🛡️','مدیریت'+pendN(),'#4a2040']);return t}
 function setAv(){const a=S_().avatar;$('#hav').innerHTML=a.t=='i'?`<img src="${a.v}">`:a.v}
 function render(){
+applyAccountTheme();
 if(tab!=='admin'||U()?.role!=='admin')stopAdminWatch();
 if(!ready){$('#app').innerHTML='<div class="card" style="text-align:center">⏳ در حال بارگذاری...</div>';return}
 if(!me||!DB.users[me])return authView()
@@ -1515,7 +1532,12 @@ rows.map(r=>`<div class="card"><h3>${r[0]} — ۷ روز اخیر</h3>${bars(day
 `<div class="card"><h3>تراز کالری امروز</h3><div class="msg" style="--c:${net<0?'#10b981':'#e11d48'}">مصرف − (متابولیسم + ورزش) = <b>${FA(Math.round(net))}</b> ${net<0?'(کسری؛ مناسب کاهش وزن ✅)':'(مازاد)'}</div></div>`}
 /* ===== پروفایل ===== */
 const AVS=['👩','👩‍🦰','👩‍🦱','👱‍♀️','👩‍🦳','🧕','👸','🦸‍♀️','🧚‍♀️','💃','🌸','🌷','🦋','🐱','🐰','🦄','🍓','⭐'];
-function prof(){return prof0()+remCard()+idCard()}function prof0(){const p=P();
+const APP_THEMES={light:['اندام نو — پیش‌فرض','#fff0f6','#d946a8','#a855f7'],dark:['شب','#151b22','#0f766e','#5eead4'],ocean:['اقیانوس','#eaf6ff','#075985','#0284c7'],forest:['جنگل','#eef7ed','#245c3b','#3b7952'],sand:['شن','#faf0df','#923f2c','#ac563c']};
+function accountTheme(){try{const t=me&&localStorage.getItem('andamno:theme:'+me);return Object.hasOwn(APP_THEMES,t)?t:'light'}catch{return 'light'}}
+function applyAccountTheme(t=accountTheme()){document.documentElement.dataset.theme=t;document.querySelector('meta[name="theme-color"]').content=APP_THEMES[t][2]}
+function setAccountTheme(t){if(!me||!Object.hasOwn(APP_THEMES,t))return;try{localStorage.setItem('andamno:theme:'+me,t)}catch{toast('ذخیرهٔ تم در این مرورگر ممکن نیست.');return}applyAccountTheme(t);document.querySelectorAll('[data-theme-choice]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.themeChoice===t)))}
+function themeCard(){const current=accountTheme();return `<section class="card" aria-labelledby="appearance-title"><h3 id="appearance-title">🎨 ظاهر برنامه</h3><p>انتخاب تم بلافاصله اعمال و در همین مرورگر ذخیره می‌شود.</p><div class="theme-grid" role="group" aria-labelledby="appearance-title">${Object.entries(APP_THEMES).map(([id,[label,bg,accent,shade]])=>`<button type="button" class="theme-choice" data-theme-choice="${id}" aria-pressed="${id===current}" onclick="setAccountTheme('${id}')"><span class="theme-swatch" aria-hidden="true" style="background:linear-gradient(110deg,${bg} 33%,${accent} 33% 66%,${shade} 66%)"></span>${label}<span class="theme-check" aria-hidden="true">✓</span></button>`).join('')}</div></section>`}
+function prof(){return prof0()+themeCard()+remCard()+idCard()}function prof0(){const p=P();
 return `<div class="card" style="text-align:center"><div class="av" style="width:90px;height:90px;font-size:52px;margin:auto">${S_().avatar.t=='i'?`<img src="${S_().avatar.v}">`:S_().avatar.v}</div>
 <h3>${p.name||me}</h3><span class="pill">@${me}</span></div>
 <div class="card"><h3>🎭 آواتار</h3><div class="avs">${AVS.map(a=>`<span onclick="setAvatar('e','${a}')">${a}</span>`).join('')}</div></div>
@@ -1597,13 +1619,6 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.s
 /* ===== لایه ارتقای تعاملی اندام نو ===== */
 (()=>{
 const root=document.documentElement,$=s=>document.querySelector(s);
-/* حالت تاریک/روشن با ذخیره انتخاب */
-const get=()=>{try{return localStorage.getItem('theme')}catch(e){}};
-const apply=t=>{root.dataset.theme=t;$('meta[name=theme-color]').content=t=='dark'?'#17101f':'#d946a8';
- const b=$('#tg-theme');if(b){b.textContent=t=='dark'?'☀️':'🌙';b.setAttribute('aria-label',t=='dark'?'حالت روشن':'حالت تاریک')}};
-const h=$('header'),tb=document.createElement('button');tb.id='tg-theme';tb.type='button';h.append(tb);
-tb.onclick=()=>{const t=root.dataset.theme=='dark'?'light':'dark';try{localStorage.setItem('theme',t)}catch(e){}apply(t)};
-apply(root.dataset.theme||'light');
 /* ریپل روی دکمه‌ها */
 document.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;
  const r=b.getBoundingClientRect(),s=Math.max(r.width,r.height),i=document.createElement('i');i.className='rip';
