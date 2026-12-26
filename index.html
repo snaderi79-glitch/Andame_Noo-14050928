@@ -160,11 +160,12 @@ button.theme-choice{margin:0;display:flex;align-items:center;gap:6px;justify-con
 button.theme-choice[aria-pressed=true]{border-color:var(--p)}
 .theme-swatch{width:24px;height:24px;flex:none;border:1px solid var(--line);border-radius:50%}
 .theme-check{margin-inline-start:auto;visibility:hidden}.theme-choice[aria-pressed=true] .theme-check{visibility:visible}
+button.human-choice svg{width:48px;height:48px;flex:none}.rem-alert{max-width:860px;margin:10px auto;padding:0 12px;position:relative;z-index:1}.rem-slot{border:1px solid var(--line);border-radius:14px;margin:12px 0;padding:12px}
 </style></head><body>
 <div id="splash" aria-hidden="true"><svg viewBox="0 0 100 100" fill="none"><circle cx="50" cy="26" r="7"/><path d="M50 35C37 38 41 52 45 58C39 70 39 78 37 86L63 86C61 78 61 70 55 58C59 52 63 38 50 35Z"/></svg></div>
 <div id="wm"><svg viewBox="0 0 100 100" fill="currentColor"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="50" cy="26" r="7"/><path d="M50 35C37 38 41 52 45 58C39 70 39 78 37 86L63 86C61 78 61 70 55 58C59 52 63 38 50 35Z"/><path d="M68 40c10-2 14 6 8 12-6-2-9-6-8-12Z" opacity=".7"/></svg><b>اندام نو</b></div>
 <header><div class="av" id="hav">🌸</div><div><h1>اندام نو</h1><small id="today"></small></div></header>
-<main id="app" role="main"></main><nav id="nav"></nav><div id="mod"></div>
+<div id="personalReminders" class="rem-alert" aria-live="polite"></div><div id="builtinReminders" class="rem-alert"></div><main id="app" role="main"></main><nav id="nav"></nav><div id="mod"></div>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
@@ -1405,9 +1406,9 @@ return h+`<div class="r" style="margin-top:6px"><div class="cell" style="backgro
 let tab='home',cm='d',selDate=todayISO();
 function tabs(){const t=[['home','🏠','خانه','#d946a8'],['weight','⚖️','وزن','#8b5cf6'],['chart','📈','نمودار','#10b981'],['road','🗺️','گام‌ها','#f59e0b'],['food','🍽️','غذا','#fb7185'],['act','🌬️','فعالیت روزانه','#ec4899'],['cmp','📊','مقایسه','#06b6d4'],['chal','🏆','چالش','#16a34a'],['learn','📚','آموزش','#3b82f6'],['prof','👤','پروفایل','#a855f7']];
 if(U().role=='admin')t.push(['admin','🛡️','مدیریت'+pendN(),'#4a2040']);return t}
-function setAv(){const a=S_().avatar;$('#hav').innerHTML=a.t=='i'?`<img src="${a.v}">`:a.v}
+function setAv(){$('#hav').innerHTML=humanAvatar(avatarId())}
 function render(){
-applyAccountTheme();
+applyAccountTheme();tickReminders();
 if(tab!=='admin'||U()?.role!=='admin')stopAdminWatch();
 if(!ready){$('#app').innerHTML='<div class="card" style="text-align:center">⏳ در حال بارگذاری...</div>';return}
 if(!me||!DB.users[me])return authView()
@@ -1415,10 +1416,22 @@ if(U().banned){$('#nav').innerHTML='';$('#app').innerHTML='<div class="card" sty
 if(U().role!=='admin'&&U().status!=='approved')return pendingView();
 if(U().role!=='admin'&&!clubActive(U()))return clubBlocked();
 if(!baseComplete(P()))return onboard();
-if(U().role!=='admin'&&dailyGate())return;
+
 setAv();admBoot();$('#today').textContent=`${U().data.profile.name||me} · ${jf(todayISO())}`;
 $('#nav').innerHTML=navHTML();
 $('#app').innerHTML=({home,weight,chart:chartTab,road:roadmap,food,act,cmp,chal,learn,prof,admin})[tab]();window.scrollTo(0,0)}
+let reminderAudio=null,lastChime=0,builtinOwner=null,builtinLater=0;
+function reminderKey(){return 'andamno:reminders:'+me}
+function readReminders(){try{return JSON.parse(localStorage.getItem(reminderKey()))||{}}catch{return {}}}
+function writeReminders(rows){if(!me)return false;try{localStorage.setItem(reminderKey(),JSON.stringify(rows));return true}catch{alert('ذخیرهٔ یادآور در این مرورگر ممکن نیست.');return false}}
+function saveReminder(i,form){const f=new FormData(form),title=String(f.get('title')).trim(),date=f.get('date'),time=f.get('time');if(!title||!Number.isFinite(new Date(date+'T'+time).getTime()))return alert('نام، تاریخ و ساعت معتبر وارد کنید.');const rows=readReminders();rows[i]={title,detail:String(f.get('detail')).trim(),date,time,done:false};if(writeReminders(rows)){enableReminderSound(false);tickReminders();toast('یادآور ذخیره شد ✅')}}
+function removeReminder(i){const rows=readReminders();delete rows[i];if(writeReminders(rows))render()}
+function completeReminder(i){const rows=readReminders();if(!rows[i])return;rows[i].done=true;if(writeReminders(rows)){if(tab==='prof')render();else tickReminders()}}
+async function enableReminderSound(test=true){try{const A=window.AudioContext||window.webkitAudioContext;reminderAudio??=new A();await reminderAudio.resume();if(test)softChime()}catch{if(test)toast('پخش صدا در این مرورگر ممکن نیست.')}}
+function softChime(){if(reminderAudio?.state!=='running')return;const t=reminderAudio.currentTime;[523.25,659.25].forEach((hz,i)=>{const o=reminderAudio.createOscillator(),g=reminderAudio.createGain(),at=t+i*.18;o.frequency.value=hz;g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(.075,at+.06);g.gain.exponentialRampToValueAtTime(.001,at+.44);o.connect(g).connect(reminderAudio.destination);o.start(at);o.stop(at+.46)});lastChime=Date.now()}
+function snoozeBuiltin(){builtinLater=Date.now()+15*60000;$('#builtinReminders').replaceChildren()}
+function tickReminders(){const host=$('#personalReminders'),builtin=$('#builtinReminders');if(!host||!builtin)return;if(builtinOwner!==me){builtinOwner=me;builtinLater=0;builtin.replaceChildren();host.replaceChildren();lastChime=0}if(!ready||!me||!U()||U().banned){builtin.replaceChildren();host.replaceChildren();return}const now=Date.now(),due=Object.entries(readReminders()).filter(([i,r])=>/^[0-2]$/.test(i)&&r?.title&&!r.done&&new Date(r.date+'T'+r.time).getTime()<=now);const html=due.map(([i,r])=>`<div class="card"><h3>🔔 ${foodEsc(r.title)}</h3><p>${foodEsc(r.detail||'')}</p><button type="button" onclick="completeReminder(${i})">انجام شد</button></div>`).join('');if(html!==host._last||(!host.firstChild&&html)){host.innerHTML=html;host._last=html}if(due.length&&now-lastChime>=30000)softChime();if(U().role!=='admin'&&clubActive(U())&&baseComplete(P())){if(now>=builtinLater&&!$('#dailyGateForm'))dailyGate()}else builtin.replaceChildren()}
+setInterval(tickReminders,2000);
 function targetPreview(){const h=+$('#ht').value;if(!h)return;$('#tp').innerHTML=`BMI ۲۲٫۵ → <b>${R1(bmiW(h,22.5))}</b> کیلو &nbsp;|&nbsp; BMI ۲۴٫۵ → <b>${R1(bmiW(h,24.5))}</b> کیلو`}
 const gateClock=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 function gateState(now=Date.now()){const t=Object.fromEntries(gateClock.formatToParts(now).map(x=>[x.type,x.value])),day=`${t.year}-${t.month}-${t.day}`,hour=Number(t.hour),data=S_(),a=data.act[day]||{},local='water-start:'+me;if(!waterStart[local])waterStart[local]=now;
@@ -1428,8 +1441,8 @@ if(hour>=17&&!(a.breathPM>0))return {day,key:'breathPM',label:'باشگاه تن
 if(now-Math.max(waterStart[local],Number(data.waterGateAt)||0)>=HOUR_MS)return {day,key:'water',label:'یادآور ساعتی آب',unit:'لیوان ۲۰۰ سی‌سی'};return null;}
 const waterStart={};
 function dailyGate(){const g=gateState();if(!g)return false;const desc=g.key==='water'?'فقط مقدار آبی را که نوشیده‌اید ثبت کنید؛ اگر محدودیت مصرف مایعات دارید، یادآور را به تعویق بیندازید.':g.key==='weight'?'وزن اندازه‌گیری‌شدهٔ امروز را ثبت کنید.':'مدت تمرین انجام‌شده را ثبت کنید؛ تمرین را به زور انجام ندهید.';
-$('#mod').innerHTML='';$('#nav').innerHTML='';$('#app').innerHTML=`<div class="card"><h3>${g.label}</h3><p>${desc}</p><form id="dailyGateForm" onsubmit="event.preventDefault();saveGate(false)"><label for="gateAmount">مقدار (${g.unit})</label><input id="gateAmount" type="number" min="${g.key==='weight'?0.001:1}" step="${g.key==='weight'?'any':1}" required value="${g.key==='weight'?Number(S_().w[g.day])||'':''}"><button>ثبت و ادامه</button>${g.key==='water'?` <button class="g" type="button" onclick="saveGate(true)">تعویق به‌دلیل محدودیت پزشکی</button>`:''} <button class="g" type="button" onclick="logout()">خروج</button></form></div>`;return true;}
-async function saveGate(skip){const g=gateState(),actor=me;if(!g||skip&&g.key!=='water')return;const n=Number($('#gateAmount').value);if(!skip&&(!Number.isFinite(n)||n<=0||(g.key!=='weight'&&!Number.isSafeInteger(n))))return alert(g.key==='weight'?'وزن معتبر وارد کنید.':'مقدار را به‌صورت عدد صحیح وارد کنید.');const d=S_(),a=d.act[g.day]??={};if(g.key==='weight'){d.w[g.day]=n;d.weighGateDay=g.day;}else if(g.key==='water'){if(!skip)a.water=wholeActivity(a.water)+n;d.waterGateAt=Date.now();}else{a[g.key]=n;a.breath=wholeActivity(a.breath)+n;}saveDB();if(me===actor)render();}
+$('#builtinReminders').innerHTML=`<div class="card"><h3>${g.label}</h3><p>${desc}</p><form id="dailyGateForm" onsubmit="event.preventDefault();saveGate(false)"><label for="gateAmount">مقدار (${g.unit})</label><input id="gateAmount" type="number" min="${g.key==='weight'?0.001:1}" step="${g.key==='weight'?'any':1}" required value="${g.key==='weight'?Number(S_().w[g.day])||'':''}"><button>ثبت و ادامه</button>${g.key==='water'?` <button class="g" type="button" onclick="saveGate(true)">تعویق به‌دلیل محدودیت پزشکی</button>`:''} <button class="g" type="button" onclick="snoozeBuiltin()">بعداً</button></form></div>`;return true;}
+async function saveGate(skip){const g=gateState(),actor=me;if(!g||skip&&g.key!=='water')return;const n=Number($('#gateAmount').value);if(!skip&&(!Number.isFinite(n)||n<=0||(g.key!=='weight'&&!Number.isSafeInteger(n))))return alert(g.key==='weight'?'وزن معتبر وارد کنید.':'مقدار را به‌صورت عدد صحیح وارد کنید.');const d=S_(),a=d.act[g.day]??={};if(g.key==='weight'){d.w[g.day]=n;d.weighGateDay=g.day;}else if(g.key==='water'){if(!skip)a.water=wholeActivity(a.water)+n;d.waterGateAt=Date.now();}else{a[g.key]=n;a.breath=wholeActivity(a.breath)+n;}saveDB();if(me===actor){$('#builtinReminders').replaceChildren();render();}}
 function baseComplete(p){return !!(String(p?.name??'').trim()&&['f','m'].includes(p.sex)&&[p.age,p.h,p.w0,p.af,p.bmiT].every(n=>Number.isFinite(Number(n))&&Number(n)>0)&&/^\d{4}-\d{2}-\d{2}$/.test(p.start));}
 function onboard(){$('#nav').innerHTML='';$('#today').textContent='تکمیل مشخصات';
 $('#app').innerHTML=`<div class="card"><h3>🎯 شروع مسیر</h3>
@@ -1541,19 +1554,20 @@ ${rows.map(r=>{const a=r[1](days[0]),b=r[1](days[1]),c=avg(r[1]);return `<tr><td
 rows.map(r=>`<div class="card"><h3>${r[0]} — ۷ روز اخیر</h3>${bars(days.map((d,i)=>[i?jshort(d):'امروز',r[1](d),i?r[2]+'88':r[2]]).reverse(),r[2])}</div>`).join('')+
 `<div class="card"><h3>تراز کالری امروز</h3><div class="msg" style="--c:${net<0?'#10b981':'#e11d48'}">مصرف − (متابولیسم + ورزش) = <b>${FA(Math.round(net))}</b> ${net<0?'(کسری؛ مناسب کاهش وزن ✅)':'(مازاد)'}</div></div>`}
 /* ===== پروفایل ===== */
-const AVS=['👩','👩‍🦰','👩‍🦱','👱‍♀️','👩‍🦳','🧕','👸','🦸‍♀️','🧚‍♀️','💃','🌸','🌷','🦋','🐱','🐰','🦄','🍓','⭐'];
+const AVS=[['زن ۱','#f1ba94','#352535','#9154a1',1],['زن ۲','#a7654a','#24202b','#187b78',1],['زن ۳','#df9c73','#713e2e','#ad465e',1],['مرد ۱','#ecc09e','#4c342f','#366fa1',0],['مرد ۲','#986147','#252033','#39765b',0],['مرد ۳','#dda476','#75412f','#925e39',0]];
+function avatarId(){const a=S_().avatar;return a?.t==='human'&&AVS[a.v]?Number(a.v):(P()?.sex==='m'?3:0)}
+function humanAvatar(i){const [label,skin,hair,shirt,long]=AVS[i];return `<svg viewBox="0 0 96 96" width="100%" height="100%" role="img" aria-label="${label}" xmlns="http://www.w3.org/2000/svg"><circle cx="48" cy="48" r="48" fill="${shirt}" opacity=".22"/><path fill="${hair}" d="${long?'M22 67V40C22 6 74 6 74 40v27Z':'M25 43C22 4 75 6 72 43Z'}"/><path fill="${shirt}" d="M9 96c4-32 74-32 78 0Z"/><path fill="${skin}" d="M40 56h16v17q-8 10-16 0z"/><ellipse cx="48" cy="43" rx="20" ry="24" fill="${skin}"/><path fill="${hair}" d="M27 45C17 17 52 6 69 24l2 19q-10-6-15-16-11 13-29 18Z"/><g fill="#2c2430"><circle cx="40" cy="45" r="2"/><circle cx="56" cy="45" r="2"/></g><path d="M43 57q5 4 10 0" fill="none" stroke="#783f3a" stroke-width="1.8" stroke-linecap="round"/><path d="M48 46l-2 7h3" fill="none" stroke="#783f3a" opacity=".45"/></svg>`}
+function chooseHuman(i){if(!Number.isInteger(i)||!AVS[i])return;return saveTracking({'data.avatar':{t:'human',v:i}},()=>{S_().avatar={t:'human',v:i}})}
 const APP_THEMES={light:['اندام نو — پیش‌فرض','#fff0f6','#d946a8','#a855f7'],dark:['شب','#151b22','#0f766e','#5eead4'],ocean:['اقیانوس','#eaf6ff','#075985','#0284c7'],forest:['جنگل','#eef7ed','#245c3b','#3b7952'],sand:['شن','#faf0df','#923f2c','#ac563c']};
 function accountTheme(){try{const t=me&&localStorage.getItem('andamno:theme:'+me);return Object.hasOwn(APP_THEMES,t)?t:'light'}catch{return 'light'}}
 function applyAccountTheme(t=accountTheme()){document.documentElement.dataset.theme=t;document.querySelector('meta[name="theme-color"]').content=APP_THEMES[t][2]}
 function setAccountTheme(t){if(!me||!Object.hasOwn(APP_THEMES,t))return;try{localStorage.setItem('andamno:theme:'+me,t)}catch{toast('ذخیرهٔ تم در این مرورگر ممکن نیست.');return}applyAccountTheme(t);document.querySelectorAll('[data-theme-choice]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.themeChoice===t)))}
 function themeCard(){const current=accountTheme();return `<section class="card" aria-labelledby="appearance-title"><h3 id="appearance-title">🎨 ظاهر برنامه</h3><p>انتخاب تم بلافاصله اعمال و در همین مرورگر ذخیره می‌شود.</p><div class="theme-grid" role="group" aria-labelledby="appearance-title">${Object.entries(APP_THEMES).map(([id,[label,bg,accent,shade]])=>`<button type="button" class="theme-choice" data-theme-choice="${id}" aria-pressed="${id===current}" onclick="setAccountTheme('${id}')"><span class="theme-swatch" aria-hidden="true" style="background:linear-gradient(110deg,${bg} 33%,${accent} 33% 66%,${shade} 66%)"></span>${label}<span class="theme-check" aria-hidden="true">✓</span></button>`).join('')}</div></section>`}
-function prof(){return prof0()+themeCard()+remCard()+idCard()}function prof0(){const p=P();
-return `<div class="card" style="text-align:center"><div class="av" style="width:90px;height:90px;font-size:52px;margin:auto">${S_().avatar.t=='i'?`<img src="${S_().avatar.v}">`:S_().avatar.v}</div>
+function prof(){return prof0()+idCard()+themeCard()+remCard()+accountExit()}function prof0(){const p=P();
+return `<div class="card" style="text-align:center"><div class="av" style="width:90px;height:90px;font-size:52px;margin:auto">${humanAvatar(avatarId())}</div>
 <h3>${p.name||me}</h3><span class="pill">@${me}</span></div>
-<div class="card"><h3>🎭 آواتار</h3><div class="avs">${AVS.map(a=>`<span onclick="setAvatar('e','${a}')">${a}</span>`).join('')}</div></div>
-<div class="card"><h3>📷 عکس‌های من</h3><input type="file" id="fi" accept="image/*" multiple onchange="upl(this.files)">
-<div class="ph">${S_().photos.map((x,i)=>`<div><img src="${x}" onclick="setAvatar('i',S_().photos[${i}])"><div class="row"><button class="sm g" onclick="setAvatar('i',S_().photos[${i}])">پروفایل</button><button class="d" onclick="delP(${i})">✕</button></div></div>`).join('')}</div>
-<small>روی عکس بزنید تا عکس پروفایل شود.</small></div>
+<div class="card"><h3>🎭 آواتار</h3><div class="theme-grid">${AVS.map(([label],i)=>`<button type="button" class="theme-choice human-choice" aria-pressed="${i===avatarId()}" onclick="chooseHuman(${i})">${humanAvatar(i)} ${label}</button>`).join('')}</div><p id="trackingStatus" role="status"></p></div>
+<div class="card"><h3>📷 عکس‌های من</h3><input type="file" id="fi" accept="image/*" multiple onchange="upl(this.files)"><div class="ph">${S_().photos.map((x,i)=>`<div><img src="${foodEsc(x)}" alt="عکس پیشرفت"><button class="d" onclick="delP(${i})">✕</button></div>`).join('')}</div></div>
 <div class="card"><h3>⚙️ تنظیمات</h3>
 <div>هدف وزن</div><select id="bt"><option value="22.5" ${p.bmiT==22.5?'selected':''}>BMI ۲۲٫۵ → ${R1(bmiW(p.h,22.5))} کیلو</option><option value="24.5" ${p.bmiT==24.5?'selected':''}>BMI ۲۴٫۵ → ${R1(bmiW(p.h,24.5))} کیلو</option></select>
 وزن هدف دستی (خالی = طبق BMI)<input id="tg" type="number" step="0.1" value="${p.target||''}">
@@ -1561,9 +1575,9 @@ return `<div class="card" style="text-align:center"><div class="av" style="width
 فعالیت<select id="af">${Object.entries(AF).map(([k,v])=>`<option value=${k} ${k==p.af?'selected':''}>${v}</option>`).join('')}</select>
 <button class="s" onclick="saveSet()">ذخیره</button></div>
 <div class="card"><h3>💎 اشتراک کلوب اندام نو</h3><p>${clubInfo}</p><p>وضعیت: ${foodEsc(clubStatus(U()))} · پایان: ${foodEsc(clubTime(clubEnd(U())))}</p></div>
-<div class="card"><button onclick="exp()">⬇️ دانلود پشتیبان</button><button class="g" onclick="logout()">🚪 خروج</button>
-<button style="background:#e11d48" onclick="if(confirm('همه داده‌های شما پاک شود؟')){U().data=emptyData();saveDB();render()}">🗑️ پاک کردن داده‌ها</button></div>
-<p style="text-align:center;color:#9d6b8c;font-size:12px">این برنامه جایگزین مشاوره پزشک نیست.</p>`}
+`}
+function accountExit(){return `<div class="card"><button onclick="exp()">⬇️ دانلود پشتیبان</button><button class="g" onclick="logout()">🚪 خروج</button>
+<button style="background:#e11d48" onclick="if(confirm('همه داده‌های شما پاک شود؟')){U().data=emptyData();saveDB();render()}">🗑️ پاک کردن داده‌ها</button></div>`}
 function saveSet(){const p=P();p.bmiT=+$('#bt').value;p.target=+$('#tg').value||0;p.age=+$('#ag').value;p.h=+$('#ht').value;p.af=+$('#af').value;saveDB();tab='home';render()}
 function setAvatar(t,v){S_().avatar={t,v};saveDB();render()}
 function delP(i){const a=S_().avatar,x=S_().photos[i];S_().photos.splice(i,1);if(a.t=='i'&&a.v==x)S_().avatar={t:'e',v:'🌸'};saveDB();render()}
@@ -1692,9 +1706,8 @@ function loadLessons(){const id=me;lessonState='loading';FB.lessons().then(x=>{i
 function learn(){if(!lessonState)loadLessons();const items=[...ART,...lessons.map(x=>[x.category,'📖',x.title,x.body])];return `<div class="card"><h3>📚 آموزش و نکات</h3>${U().role==='admin'?`<form onsubmit="publishLesson(event)"><label>دسته<input id="lsCat" required maxlength="40"></label><label>عنوان<input id="lsTitle" required maxlength="120"></label><label>متن<textarea id="lsBody" required maxlength="12000"></textarea></label><button>انتشار مطلب آموزشی</button></form>`:''}${lessonState==='error'?'<p>دریافت مطالب افزوده‌شده ممکن نشد.</p>':''}<input id="lq" placeholder="جست‌وجو" oninput="lf()"><div id="la">${items.map(([c,i,t,b])=>`<details class="art" data-t="${foodEsc(c+' '+t+' '+b)}"><summary><span class="tag" style="background:${ACOL[c]||'#555'}">${foodEsc(c)}</span> ${i} ${foodEsc(t)}</summary><p style="white-space:pre-wrap">${foodEsc(b)}</p></details>`).join('')}</div><p id="ln" hidden>موردی پیدا نشد.</p><small>مطالب آموزشی جایگزین نظر پزشک نیستند.</small></div>`;}
 function lf(){const q=$('#lq').value.trim();let n=0;document.querySelectorAll('#la .art').forEach(e=>{e.hidden=!e.dataset.t.includes(q);if(!e.hidden)n++;});$('#ln').hidden=!!n;}
 async function publishLesson(e){e.preventDefault();const actor=me,category=$('#lsCat').value.trim(),title=$('#lsTitle').value.trim(),body=$('#lsBody').value.trim();if(U()?.role!=='admin'||!category||!title||!body)return;try{if(!await FB.isAdmin(actor)||me!==actor)return;await FB.addLesson(crypto.randomUUID(),{category,title,body,createdBy:actor,createdAt:Date.now()});if(me===actor)loadLessons();}catch(e){alert(errFa(e));}}
-function remCard(){return `<div class="card"><h3>🔔 یادآورها</h3><p>باشگاه تنفس: ۰۸:۰۰ صبح و ۱۷:۰۰ عصر · وزن‌کشی: ۰۹:۰۰ صبح (به وقت تهران)</p><p>یادآور آب: هر یک ساعت در برنامهٔ باز. برای ادامه، مصرف آب را ثبت کنید یا اگر محدودیت پزشکی دارید، آن را به تعویق بیندازید.</p><small>یادآور داخل برنامه است؛ پس از بسته‌شدن برنامه اعلان تضمین نمی‌شود.</small></div>`;}
-Object.assign(window,{gateDueView:()=>{if(!ready||!me||!baseComplete(P())||U().banned||U().role==='admin')return;if(!clubActive(U())){if(!$('#clubRefresh'))render();return;}if(!$('#dailyGateForm'))dailyGate();}});
-setInterval(()=>window.gateDueView(),20000);
+function remCard(){const rows=readReminders();return `<section class="card"><h3>🔔 یادآورها</h3><p>باشگاه تنفس: ۰۸:۰۰ صبح و ۱۷:۰۰ عصر<br>وزن‌کشی: ۰۹:۰۰ صبح</p><p>یادآور آب: هر یک ساعت در برنامهٔ باز. برای ادامه، مصرف آب را ثبت کنید.</p><small>یادآور داخل برنامه است؛ پس از بسته‌شدن برنامه اعلان تضمین نمی‌شود.</small><h4>یادآورهای شخصی</h4><small>زمان‌ها بر اساس ساعت دستگاه‌اند. برای پخش صدا، «فعال‌سازی صدا» را بزنید.</small><button class="g" type="button" onclick="enableReminderSound()">🔊 فعال‌سازی صدا</button>${[0,1,2].map(i=>{const r=rows[i]||{};return `<form class="rem-slot" onsubmit="event.preventDefault();saveReminder(${i},this)"><strong>یادآور ${FA(i+1)}${r.done?' — انجام شد':''}</strong><label>نام<input name="title" required maxlength="60" value="${foodEsc(r.title||'')}"></label><label>شرح<textarea name="detail" maxlength="240">${foodEsc(r.detail||'')}</textarea></label><label>تاریخ<input name="date" type="date" required value="${foodEsc(r.date||'')}"></label><label>ساعت<input name="time" type="time" required value="${foodEsc(r.time||'')}"></label><button>ذخیره یادآور</button>${r.title?`<button class="g" type="button" onclick="removeReminder(${i})">حذف</button>`:''}</form>`}).join('')}</section>`;}
+
 Object.assign(window,{chal,learn,lvCard,remCard,lf,publishLesson,toast});
 })();
 </script><script>
