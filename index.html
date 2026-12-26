@@ -167,6 +167,7 @@ button.theme-choice[aria-pressed=true]{border-color:var(--p)}
 <header><div class="av" id="hav">🌸</div><div><h1>اندام نو</h1><small id="today"></small></div></header>
 <div id="personalReminders" class="rem-alert" aria-live="polite"></div><div id="builtinReminders" class="rem-alert"></div><main id="app" role="main"></main><nav id="nav"></nav><div id="mod"></div>
 <script type="module">
+import { FOOD_WORKBOOK } from './food-workbook.js';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import {getFirestore,doc,getDoc,setDoc,updateDoc,deleteDoc,getDocs,collection,runTransaction,getDocsFromServer,onSnapshot,deleteField} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
@@ -1527,7 +1528,7 @@ for(const [prefix,values] of [
  ['12:SP-0',{1:0,2:0,3:0,4:251,5:318,6:312,7:247,8:335,9:331,10:341,12:276,13:325,14:311,15:375,17:282,19:22,22:18,23:21}],
  ['12:M-0',{3:82,15:0,17:60,18:101}]
 ])for(const [id,k] of Object.entries(values))FOOD_EXTRA[prefix+((prefix==='7:CARB-00'||prefix==='2:FAT-OIL-0'||prefix.startsWith('12:'))?id.padStart(2,'0'):id)]=k;
-function foodRate(f){const k=FOOD_KCAL[f[11]]??FOOD_EXTRA[f[11]],volume=f[6]==='میلی‌لیتر';if(Number.isFinite(k))return {k,volume};const ref=S_().foodRefs?.[f[11]]?.k;if(Number.isFinite(ref)&&ref>=0&&f[7]>0)return {k:ref*100/f[7],volume,native:!['گرم','میلی‌لیتر'].includes(f[6])};return null;}
+function foodRate(f){const k=FOOD_KCAL[f[11]]??FOOD_EXTRA[f[11]],volume=f[6]==='میلی‌لیتر';if(Number.isFinite(k))return {k,volume};const imported=FOOD_WORKBOOK[f[11]],ref=imported?.k??S_().foodRefs?.[f[11]]?.k;if(Number.isFinite(ref)&&ref>=0&&f[7]>0)return {k:ref*100/f[7],volume,native:!['گرم','میلی‌لیتر'].includes(f[6])};return null;}
 function foodUnits(f,v){if(v.native)return [[f[6],1]];const units=v.volume?[['میلی‌لیتر',1],['لیوان استاندارد (۲۴۰ میلی‌لیتر)',240],['قاشق غذاخوری (۱۵ میلی‌لیتر)',15],['قاشق چای‌خوری (۵ میلی‌لیتر)',5],['لیتر',1000]]:[['گرم',1],['کیلوگرم',1000]];if(f[7]>0&&f[7]!==100)units.push(['سهم مرجع ('+foodBase(f)+')',f[7]]);if(f[11]==='8:PROT-0060')units.push(['عدد متوسط (حدود ۵۰ گرم بدون پوست)',50]);return units;}
 function foodNumber(raw){const s=String(raw??'').trim().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g,'.');return /^\d+(?:\.\d+)?$/.test(s)&&Number.isFinite(Number(s))?Number(s):NaN;}
 function addF(i,x){const f=FOODS[x];if(!MEALS[i]||!f||f[10])return;const v=foodRate(f);if(!v){$('#mod').innerHTML=`<div class="modal" onclick="if(event.target===this)this.remove()"><div><h3>${foodEsc(f[1])}</h3><p>مرجع کالری این خوراکی هنوز تکمیل نشده است. برای جلوگیری از نمایش کالری اشتباه، ثبت این قلم فعلاً ممکن نیست.</p><small>شناسه: ${foodEsc(f[11])}</small><br><button type="button" class="g" onclick="picker(${i})">بازگشت</button></div></div>`;return;}const units=foodUnits(f,v);
